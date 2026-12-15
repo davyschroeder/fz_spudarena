@@ -9,6 +9,8 @@
  * D-pad: walk (the pea gun aims and fires by itself)   OK: dash
  * Back: pause   Back on the title screen, or hold Back: quit
  * Shop: Left/Right choose, OK buy, Up reroll, Down next wave
+ * Besides the pea gun the shop sells four more weapons: carrots, onion rings,
+ * popcorn and beet bombs. They all fire by themselves.
  */
 #include <furi.h>
 #include <gui/gui.h>
@@ -26,11 +28,12 @@
 #define FPS 30
 #define LAST_WAVE 20
 #define MAX_ENEMIES 22
-#define MAX_PEAS 24
+#define MAX_PEAS 40
 #define MAX_SEEDS 16
 #define MAX_SOULS 40
 #define MAX_SPAWNS 8
 #define MAX_PUFFS 8
+#define MAX_BOOMS 4
 #define BEST_PATH APP_DATA_PATH("best.bin")
 
 /* ---------- sprites: X is a dark pixel, o a light pixel, . is left alone ---------- */
@@ -49,6 +52,8 @@ static const char* const SPR_BOSS[] = {"......XX.......", ".......X.......", "..
                                        "X.X.........X.X", "X.XX.X.X.X.XX.X", "X..XXXXXXXXX..X", ".XX.........XX.",
                                        "..XXXXXXXXXXX.."};
 static const char* const SPR_SEED[] = {"XXX", "X.X", "XXX"};
+static const char* const SPR_RING[] = {".XXX.", "X...X", "X...X", "X...X", ".XXX."};
+static const char* const SPR_BEET[] = {".X..", ".XX.", "XXXX", ".XX."};
 static const char* const SPR_SOUL[] = {".X.", "XX.", "XXX", ".X."};
 static const char* const SPR_MARK[] = {"X...X", ".X.X.", "..X..", ".X.X.", "X...X"};
 static const char* const SPR_HEART[] = {".X.X.", "XXXXX", "XXXXX", ".XXX.", "..X.."};
@@ -65,6 +70,10 @@ static const char* const ICONS[][9] = {
     {".XX...XX.", "X..X.X..X", "X...X...X", "X..XXX..X", "X.XXXXX.X", ".X.XXX.X.", "..X.X.X..", "...X.X...", "....X...."}, /* regen */
     {"XXXXXXXXX", "X.......X", "X.XXXXX.X", "X.XXXXX.X", "X.XXXXX.X", ".X.XXX.X.", ".X.XXX.X.", "..X...X..", "...XXX..."}, /* armor */
     {"XXX...XXX", "XXX...XXX", "X.X...X.X", "X.X...X.X", "X.X...X.X", "X..X.X..X", ".X..X..X.", "..X...X..", "...XXX..."}, /* magnet */
+    {".......X.", "......X.X", ".....XXX.", "....XXX..", "...XXX...", "..XXX....", ".XXX.....", ".XX......", "X........"}, /* carrot */
+    {"...XXX...", ".XX...XX.", ".X.XXX.X.", "X.X...X.X", "X.X...X.X", "X.X...X.X", ".X.XXX.X.", ".XX...XX.", "...XXX..."}, /* onion rings */
+    {"...X.X...", "..XXXXX..", ".XX.X.XX.", "..XXXXX..", ".XX.X.XX.", "..XXXXX..", ".XX.X.XX.", "..XXXXX..", "...X.X..."}, /* corn */
+    {"....X....", "...X.....", "...X.....", "..XXXX...", ".XXXXXX..", "XXXXXXXX.", "XXXXXXXX.", ".XXXXXX..", "..XXXX..."}, /* beet bomb */
 };
 
 /* ---------- the 3x5 pixel font: 15 cells per glyph, row by row ---------- */
@@ -130,27 +139,37 @@ typedef struct {
 } AppEvent;
 
 typedef enum { EnGhoul, EnBat, EnEye, EnBrute, EnBoss } EnemyKind;
-typedef enum { UpDamage, UpRate, UpRange, UpMulti, UpPierce, UpSpeed, UpHealth, UpRegen, UpArmor, UpMagnet, UP_COUNT } UpKind;
+/* the last four are weapons: level 0 means you don't have it yet */
+typedef enum { UpDamage, UpRate, UpRange, UpMulti, UpPierce, UpSpeed, UpHealth, UpRegen, UpArmor, UpMagnet, WpCarrot, WpOnion, WpCorn, WpBeet, UP_COUNT } UpKind;
+#define FIRST_WEAPON WpCarrot
 
-static const char* const UP_NAME[UP_COUNT] = {"DAMAGE", "RATE", "RANGE", "MULTI", "PIERCE", "SPEED", "HEALTH", "REGEN", "ARMOR", "MAGNET"};
+static const char* const UP_NAME[UP_COUNT] = {"DAMAGE", "RATE", "RANGE", "MULTI", "PIERCE", "SPEED", "HEALTH", "REGEN", "ARMOR", "MAGNET", "CARROT", "ONION", "CORN", "BEET"};
 static const char* const UP_DESC[UP_COUNT] = {"+1 DAMAGE PER PEA", "SHOOT FASTER", "SHOOT FARTHER", "ONE MORE PEA PER SHOT",
                                               "PEAS GO THROUGH ONE MORE", "WALK FASTER", "+3 MAX HP", "HEAL OVER TIME",
-                                              "TAKE LESS DAMAGE", "PULL SOULS FROM FARTHER"};
-static const uint8_t UP_COST[UP_COUNT] = {6, 6, 4, 12, 9, 5, 5, 7, 8, 4};
-static const uint8_t UP_MAX[UP_COUNT] = {6, 5, 4, 3, 3, 4, 5, 4, 3, 3};
+                                              "TAKE LESS DAMAGE", "PULL SOULS FROM FARTHER", "THROWS CARROTS THAT PIERCE ALL",
+                                              "ONION RINGS CIRCLE AROUND YOU", "POPCORN BURSTS ALL AROUND", "LOBS BEET BOMBS THAT BLAST"};
+static const uint8_t UP_COST[UP_COUNT] = {6, 6, 4, 12, 9, 5, 5, 7, 8, 4, 10, 9, 9, 12};
+static const uint8_t UP_MAX[UP_COUNT] = {6, 5, 4, 3, 3, 4, 5, 4, 3, 3, 3, 3, 3, 3};
 
 typedef struct {
     float x, y, vx, vy;
-    int hp, maxhp, cool, hit, w, h;
+    int hp, maxhp, cool, hit, orb, w, h; /* orb: time until an onion ring can hurt it again */
     EnemyKind kind;
     bool alive;
 } Enemy;
 
 typedef struct {
     float x, y, vx, vy, life;
-    int pierce, last; /* last: the monster this pea went through, so it doesn't hit it twice */
+    int pierce, last; /* last: the monster this shot went through, so it doesn't hit it twice */
+    int dmg, kind;    /* kind: ShPea, ShCarrot, ShCorn or ShBomb */
+    float tx, ty;     /* where a beet bomb comes down */
     bool alive;
 } Shot;
+enum { ShPea, ShCarrot, ShCorn, ShBomb };
+
+typedef struct {
+    int x, y, r, t;
+} Boom;
 
 typedef struct {
     float x, y;
@@ -191,6 +210,8 @@ typedef struct {
     Soul so[MAX_SOULS];
     Spawn sp[MAX_SPAWNS];
     Puff pf[MAX_PUFFS];
+    Boom bm[MAX_BOOMS];
+    int wcool[4]; /* cooldowns of the four extra weapons */
 } Game;
 
 /* ---------- sound ---------- */
@@ -299,6 +320,8 @@ static void clear_field(Game* g) {
     memset(g->so, 0, sizeof(g->so));
     memset(g->sp, 0, sizeof(g->sp));
     memset(g->pf, 0, sizeof(g->pf));
+    memset(g->bm, 0, sizeof(g->bm));
+    memset(g->wcool, 0, sizeof(g->wcool));
 }
 
 static void start_wave(Game* g) {
@@ -369,7 +392,7 @@ static void enemy_init(Game* g, Enemy* e, EnemyKind k, float x, float y) {
     e->x = x;
     e->y = y;
     /* monsters get tougher every wave, and faster toward the end */
-    float w1 = (float)(g->wave - 1), scale = 1.0f + 0.1f * w1 + 0.015f * w1 * w1;
+    float w1 = (float)(g->wave - 1), scale = 1.0f + 0.1f * w1 + 0.019f * w1 * w1;
     if(k == EnBoss) scale = (g->wave >= LAST_WAVE) ? 2.8f : 1.0f;
     e->maxhp = e->hp = (int)(base_hp[k] * scale + 0.5f);
     e->cool = 60 + rndi(60);
@@ -507,6 +530,140 @@ static void kill_enemy(Game* g, Enemy* e) {
     }
 }
 
+static Shot* new_shot(Game* g, int kind, float x, float y, float vx, float vy, float life, int dmg, int pierce) {
+    for(int i = 0; i < MAX_PEAS; i++)
+        if(!g->peas[i].alive) {
+            Shot* s = &g->peas[i];
+            memset(s, 0, sizeof(Shot));
+            s->alive = true;
+            s->kind = kind;
+            s->x = x;
+            s->y = y;
+            s->vx = vx;
+            s->vy = vy;
+            s->life = life;
+            s->dmg = dmg;
+            s->pierce = pierce;
+            s->last = -1;
+            return s;
+        }
+    return NULL;
+}
+
+/* the nearest monster within reach, or NULL */
+static Enemy* nearest(Game* g, float cx, float cy, float reach) {
+    float best = reach * reach;
+    Enemy* tgt = NULL;
+    for(int i = 0; i < MAX_ENEMIES; i++) {
+        Enemy* e = &g->en[i];
+        if(!e->alive) continue;
+        float dx = e->x + e->w / 2.0f - cx, dy = e->y + e->h / 2.0f - cy, d = dx * dx + dy * dy;
+        if(d < best) {
+            best = d;
+            tgt = e;
+        }
+    }
+    return tgt;
+}
+
+/* a weapon's wait between shots: shorter with every level, and with the Rate upgrade */
+static int weapon_delay(const Game* g, int base, int per_level, int w) {
+    int d = (base - per_level * (g->lvl[w] - 1)) * fire_delay(g) / 16;
+    return d < 8 ? 8 : d;
+}
+
+/* the direction of the 16 rays of a blast or a popcorn burst, times 100 */
+static const int8_t RAY[16][2] = {{100, 0}, {92, 38}, {71, 71}, {38, 92}, {0, 100}, {-38, 92}, {-71, 71}, {-92, 38},
+                                  {-100, 0}, {-92, -38}, {-71, -71}, {-38, -92}, {0, -100}, {38, -92}, {71, -71}, {92, -38}};
+
+static void weapons(Game* g) {
+    float cx = g->px + 3, cy = g->py + 3;
+    int bonus = g->lvl[UpDamage];
+    for(int w = 0; w < 4; w++)
+        if(g->wcool[w] > 0) g->wcool[w]--;
+    /* carrots: slow, and they go through every monster on the way */
+    if(g->lvl[WpCarrot] > 0 && g->wcool[0] == 0) {
+        Enemy* t = nearest(g, cx, cy, gun_range(g) + 20);
+        if(t) {
+            float dx = t->x + t->w / 2.0f - cx, dy = t->y + t->h / 2.0f - cy, d = sqrtf(dx * dx + dy * dy);
+            if(d < 0.01f) d = 0.01f;
+            new_shot(g, ShCarrot, cx - 1, cy - 1, dx / d * 1.8f, dy / d * 1.8f, 70, 4 + 2 * g->lvl[WpCarrot] + bonus, 99);
+            g->wcool[0] = weapon_delay(g, 66, 12, WpCarrot);
+        }
+    }
+    /* popcorn: kernels in all directions, not far */
+    if(g->lvl[WpCorn] > 0 && g->wcool[2] == 0 && nearest(g, cx, cy, 34)) {
+        int n = 4 + 4 * g->lvl[WpCorn], step = 16 / n;
+        if(step < 1) step = 1;
+        for(int k = 0; k < 16; k += step)
+            new_shot(g, ShCorn, cx - 1, cy - 1, RAY[k][0] * 0.022f, RAY[k][1] * 0.022f, 14, 2 + bonus, g->lvl[UpPierce]);
+        g->wcool[2] = weapon_delay(g, 56, 8, WpCorn);
+    }
+    /* beet bombs: lobbed onto a monster, then a blast that hurts all around */
+    if(g->lvl[WpBeet] > 0 && g->wcool[3] == 0) {
+        Enemy* t = nearest(g, cx, cy, gun_range(g) + 30);
+        if(t) {
+            float tx = t->x + t->w / 2.0f, ty = t->y + t->h / 2.0f;
+            Shot* s = new_shot(g, ShBomb, cx - 1, cy - 1, (tx - cx) / 20.0f, (ty - cy) / 20.0f, 20, 5 + 3 * g->lvl[WpBeet] + bonus, 0);
+            if(s) {
+                s->tx = tx;
+                s->ty = ty;
+            }
+            g->wcool[3] = weapon_delay(g, 84, 14, WpBeet);
+        }
+    }
+}
+
+/* where onion ring k is now */
+static void onion_pos(const Game* g, int k, int* x, int* y) {
+    int n = g->lvl[WpOnion];
+    float a = g->tick * 0.12f + k * 6.2832f / n;
+    *x = (int)(g->px + 3 + cosf(a) * 12.0f);
+    *y = (int)(g->py + 3 + sinf(a) * 10.0f);
+}
+
+/* onion rings hurt every monster they touch, each monster once every half second */
+static void onions(Game* g) {
+    int n = g->lvl[WpOnion];
+    for(int i = 0; i < MAX_ENEMIES; i++)
+        if(g->en[i].orb > 0) g->en[i].orb--;
+    for(int k = 0; k < n; k++) {
+        int ox, oy;
+        onion_pos(g, k, &ox, &oy);
+        for(int i = 0; i < MAX_ENEMIES; i++) {
+            Enemy* e = &g->en[i];
+            if(!e->alive || e->orb > 0) continue;
+            if(ox + 3 > e->x && ox - 2 < e->x + e->w && oy + 3 > e->y && oy - 2 < e->y + e->h) {
+                e->hp -= 2 + n + g->lvl[UpDamage];
+                e->hit = 3;
+                e->orb = 15;
+                if(e->hp <= 0) kill_enemy(g, e);
+            }
+        }
+    }
+}
+
+static void blast(Game* g, int x, int y, int r, int dmg) {
+    for(int i = 0; i < MAX_BOOMS; i++)
+        if(g->bm[i].t <= 0) {
+            g->bm[i].x = x;
+            g->bm[i].y = y;
+            g->bm[i].r = r;
+            g->bm[i].t = 8;
+            break;
+        }
+    for(int i = 0; i < MAX_ENEMIES; i++) {
+        Enemy* e = &g->en[i];
+        if(!e->alive) continue;
+        float dx = e->x + e->w / 2.0f - x, dy = e->y + e->h / 2.0f - y, rr = r + e->w / 2.0f;
+        if(dx * dx + dy * dy <= rr * rr) {
+            e->hp -= dmg;
+            e->hit = 3;
+            if(e->hp <= 0) kill_enemy(g, e);
+        }
+    }
+}
+
 /* the pea gun aims at the nearest monster in range and fires by itself */
 static void shoot(Game* g) {
     if(g->gun_cool > 0) {
@@ -531,19 +688,7 @@ static void shoot(Game* g) {
     int n = 1 + g->lvl[UpMulti];
     for(int k = 0; k < n; k++) {
         float aa = a + (k - (n - 1) / 2.0f) * 0.22f;
-        for(int i = 0; i < MAX_PEAS; i++)
-            if(!g->peas[i].alive) {
-                Shot* s = &g->peas[i];
-                s->alive = true;
-                s->x = cx - 1;
-                s->y = cy - 1;
-                s->vx = cosf(aa) * 2.6f;
-                s->vy = sinf(aa) * 2.6f;
-                s->life = r / 2.6f + 2;
-                s->pierce = g->lvl[UpPierce];
-                s->last = -1;
-                break;
-            }
+        new_shot(g, ShPea, cx - 1, cy - 1, cosf(aa) * 2.6f, sinf(aa) * 2.6f, r / 2.6f + 2, pea_damage(g), g->lvl[UpPierce]);
     }
     g->fx = dx / d;
     g->fy = dy / d;
@@ -705,23 +850,36 @@ static void game_update(Game* g, NotificationApp* n) {
     }
 
     shoot(g);
+    weapons(g);
+    onions(g);
+    for(int i = 0; i < MAX_BOOMS; i++)
+        if(g->bm[i].t > 0) g->bm[i].t--;
 
-    /* peas */
+    /* peas, carrots, popcorn and beet bombs */
     for(int i = 0; i < MAX_PEAS; i++) {
         Shot* s = &g->peas[i];
         if(!s->alive) continue;
         s->x += s->vx;
         s->y += s->vy;
         s->life -= 1;
+        if(s->kind == ShBomb) {
+            /* a beet bomb only lands where it was thrown */
+            if(s->life <= 0) {
+                s->alive = false;
+                blast(g, (int)s->tx, (int)s->ty, 9 + 2 * g->lvl[WpBeet], s->dmg);
+            }
+            continue;
+        }
         if(s->life <= 0 || s->x < -2 || s->y < TOP - 2 || s->x > SCREEN_W || s->y > SCREEN_H) {
             s->alive = false;
             continue;
         }
+        int sz = s->kind == ShCarrot ? 3 : 2;
         for(int j = 0; j < MAX_ENEMIES; j++) {
             Enemy* e = &g->en[j];
             if(!e->alive || j == s->last) continue;
-            if(s->x + 2 > e->x && s->x < e->x + e->w && s->y + 2 > e->y && s->y < e->y + e->h) {
-                e->hp -= pea_damage(g);
+            if(s->x + sz > e->x && s->x < e->x + e->w && s->y + sz > e->y && s->y < e->y + e->h) {
+                e->hp -= s->dmg;
                 e->hit = 3;
                 if(e->hp <= 0) kill_enemy(g, e);
                 if(s->pierce-- <= 0) {
@@ -964,8 +1122,43 @@ static void draw_arena(Canvas* c, Game* g) {
     /* seeds and peas */
     for(int i = 0; i < MAX_SEEDS; i++)
         if(g->seeds[i].alive) spr(c, SPR_SEED, 3, (int)g->seeds[i].x + ox, (int)g->seeds[i].y, false, false);
-    for(int i = 0; i < MAX_PEAS; i++)
-        if(g->peas[i].alive) canvas_draw_box(c, (int)g->peas[i].x + ox, (int)g->peas[i].y, 2, 2);
+    for(int i = 0; i < MAX_PEAS; i++) {
+        Shot* s = &g->peas[i];
+        if(!s->alive) continue;
+        int x = (int)s->x + ox, y = (int)s->y;
+        if(s->kind == ShPea)
+            canvas_draw_box(c, x, y, 2, 2);
+        else if(s->kind == ShCorn)
+            canvas_draw_dot(c, x + 1, y + 1);
+        else if(s->kind == ShCarrot) {
+            /* a carrot along the way it flies: the point in front, leaves at the back */
+            canvas_draw_box(c, x, y, 2, 2);
+            for(int k = 1; k <= 3; k++)
+                canvas_draw_box(c, x - (int)(s->vx * k * 0.8f), y - (int)(s->vy * k * 0.8f), 2, 2);
+            canvas_draw_dot(c, x + 1 + (int)(s->vx * 1.2f), y + 1 + (int)(s->vy * 1.2f));
+            int bx = x + 1 - (int)(s->vx * 3.4f), by = y + 1 - (int)(s->vy * 3.4f);
+            canvas_draw_dot(c, bx - 1, by - 1);
+            canvas_draw_dot(c, bx + 1, by - 1);
+            canvas_draw_dot(c, bx, by - 2);
+        } else {
+            /* a beet bomb on its way up and down again */
+            int h = (int)(s->life * (20 - s->life) / 12.0f);
+            spr(c, SPR_BEET, 4, x - 1, y - h, false, false);
+        }
+    }
+    /* onion rings */
+    for(int k = 0; k < g->lvl[WpOnion]; k++) {
+        int x, y;
+        onion_pos(g, k, &x, &y);
+        spr(c, SPR_RING, 5, x - 2 + ox, y - 2, false, false);
+    }
+    /* blasts of beet bombs */
+    for(int i = 0; i < MAX_BOOMS; i++) {
+        Boom* b = &g->bm[i];
+        if(b->t <= 0) continue;
+        int r = b->r * (9 - b->t) / 8;
+        for(int k = 0; k < 16; k++) canvas_draw_dot(c, b->x + r * RAY[k][0] / 100 + ox, b->y + r * RAY[k][1] / 100);
+    }
     /* puffs where monsters fell */
     for(int i = 0; i < MAX_PUFFS; i++) {
         Puff* p = &g->pf[i];
@@ -1052,7 +1245,10 @@ static void draw_shop(Canvas* c, Game* g) {
         if(g->sold[i]) {
             text(c, g->lvl[u] >= UP_MAX[u] && !on ? "MAX" : "SOLD", x + (40 - text_w(g->lvl[u] >= UP_MAX[u] && !on ? "MAX" : "SOLD", 1)) / 2, y + 22, 1);
         } else {
-            snprintf(b, sizeof(b), "LV%d", g->lvl[u] + 1);
+            if(u >= FIRST_WEAPON && g->lvl[u] == 0)
+                snprintf(b, sizeof(b), "NEW");
+            else
+                snprintf(b, sizeof(b), "LV%d", g->lvl[u] + 1);
             text(c, b, x + (40 - text_w(b, 1)) / 2, y + 21, 1);
             snprintf(b, sizeof(b), "%d", up_cost(g, u));
             int tw = text_w(b, 1);

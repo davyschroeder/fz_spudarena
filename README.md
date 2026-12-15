@@ -1,6 +1,6 @@
 # Spud Arena
 
-*A Harvest of Horror*, now on the Flipper Zero. You are a potato with a pea gun. Survive twenty waves of monsters, harvest their souls and spend them on upgrades between the waves. The Flipper version of the [SNES homebrew Spud Arena](https://davyschroeder.nl/spud-arena.html), made for a 1-bit screen of 128 by 64 pixels.
+*A Harvest of Horror*, now on the Flipper Zero. You are a potato with a pea gun, and later carrots, onion rings, popcorn and beet bombs. Survive twenty waves of monsters, harvest their souls and spend them on upgrades between the waves. The Flipper version of the [SNES homebrew Spud Arena](https://davyschroeder.nl/spud-arena.html), made for a 1-bit screen of 128 by 64 pixels.
 
 <img src="screenshots/title.png" alt="The title screen: SPUD ARENA, A HARVEST OF HORROR, and a potato chased by a ghoul" width="384">
 
@@ -27,6 +27,15 @@
 | Regen | heal over time |
 | Armor | take 1 less damage per hit |
 | Magnet | pull souls from farther away |
+
+Besides the pea gun the shop sells four more weapons. They fire by themselves too, and you can own all of them at once. Buying one again raises its level, up to 3: more damage and shorter waits. The Damage and Rate upgrades make every weapon stronger.
+
+| Weapon | What it does |
+|---|---|
+| Carrot | throws a slow carrot at the nearest monster that goes through everything on its way |
+| Onion | onion rings circle around you and hurt every monster they touch (one ring per level) |
+| Corn | popcorn bursts in all directions when monsters come close (more kernels per level) |
+| Beet | lobs a beet bomb onto a monster, and the blast hurts everything around it |
 
 | | Flipper | Browser |
 |---|---|---|
@@ -70,7 +79,7 @@ After that the game is also listed under Apps → Games. Your best run is kept o
 Every push to `main` is built with ufbt on GitHub for the official firmware, so the code compiles. It has not been played on a real Flipper yet: if something is off, please open an issue. What has been tested besides the build:
 
 - The C version was run on a PC against a small stand-in for the Flipper API, with strict warnings and with address and undefined-behaviour checks on, by a script player for hundreds of games. Those games were also used to set the numbers: how fast monsters come, how tough they get and what upgrades cost.
-- The C version and the browser version were run side by side with the same script and the same random numbers for 6,000 frames: 5,315 of the screens were the same pixel for pixel, and the game state (wave, health, souls) stayed the same until wave 7. After that they drift apart a little, because the Flipper calculates with 32-bit numbers and the browser with 64-bit ones.
+- The C version and the browser version were run side by side with the same script and the same random numbers, twice for 6,000 frames: once with only the pea gun and once with all four extra weapons. 5,940 and 5,886 of the screens were the same pixel for pixel, and the game state (wave, health, souls) stayed the same all the way. Now and then a sprite lands one pixel apart, because the Flipper calculates with 32-bit numbers and the browser with 64-bit ones.
 
 ## Files
 
