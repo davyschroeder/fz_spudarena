@@ -9,10 +9,11 @@
 ## How to play
 
 - Walk with the D-pad. The pea gun aims at the nearest monster and fires by itself, so all you do is move and stay alive.
-- OK is a dash: a quick dart in the way you walk, during which nothing can hurt you. The little bar at the top shows when it's ready again.
+- OK pauses the game and shows how you're doing: health, kills, and every weapon and upgrade you have with its level.
 - A blinking cross shows where a monster is about to come up. Ghouls walk straight at you, bats flutter, from wave 5 eyes keep their distance and spit seeds, and from wave 9 brutes push through everything.
 - Every monster drops a soul. Walk close and it flies to you; at the end of a wave the souls still lying around are yours too.
-- A wave lasts as long as the clock at the top. After it the shop opens: three upgrades, Left and Right to choose, OK to buy, Up to roll new ones (for a few souls), Down for the next wave. You start every wave with full health.
+- A wave lasts as long as the clock at the top, and it beeps for the last three seconds. After it the shop opens: three cards on top, and the buttons Reroll (new cards for a few souls) and Next wave below. Choose with the D-pad and press OK to buy or to confirm, so a wave never starts by accident. For the first moment the shop ignores the keys, in case you're still holding one from the wave. You start every wave with full health.
+- Too few souls for a card? Press OK on it to hold it: a little lock shows, and the card stays through rerolls and in the next shop until you buy it or press OK again to let it go.
 - Waves 10 and 20 are boss waves: the Pumpkin King shoots rings of seeds and calls in ghouls. The wave ends when he falls. Beat wave 20 and you've survived the harvest.
 
 | Upgrade | What it does |
@@ -27,6 +28,7 @@
 | Regen | heal over time |
 | Armor | take 1 less damage per hit |
 | Magnet | pull souls from farther away |
+| Harvest | more souls after every wave you survive; the harvest grows a little each wave |
 
 Besides the pea gun the shop sells four more weapons. They fire by themselves too, and you can own all of them at once. Buying one again raises its level, up to 3: more damage and shorter waits. The Damage and Rate upgrades make every weapon stronger.
 
@@ -37,17 +39,27 @@ Besides the pea gun the shop sells four more weapons. They fire by themselves to
 | Corn | popcorn bursts in all directions when monsters come close (more kernels per level) |
 | Beet | lobs a beet bomb onto a monster, and the blast hurts everything around it |
 
+The shop now and then also has an item. You can buy each item once, and each one changes more than one thing: something gets better, something gets worse. The shop card says ITEM and the line under the cards shows what it does.
+
+| Item | What it changes |
+|---|---|
+| Masher | +2 Damage, −1 Rate |
+| Fryer | +2 Rate, −1 Armor |
+| Peeler | +1 Pierce, +1 Range, −1 Damage |
+| Spudnik | +2 Speed, −3 max health |
+| Compost | +6 Harvest, −1 Speed |
+| Pot lid | +2 Armor, −1 Speed, −1 Rate |
+
 | | Flipper | Browser |
 |---|---|---|
-| Walk | D-pad | arrow keys or WASD |
-| Dash | OK | Space or Enter |
-| Shop | Left/Right choose, OK buy, Up reroll, Down next wave | the same keys |
-| Pause | Back | Esc |
+| Walk | D-pad | arrow keys or WASD (or a game controller: D-pad or stick, A = OK, B = Back) |
+| Pause, with your weapons and upgrades | OK or Back | Space, Enter or Esc |
+| Shop | D-pad to choose a card, Reroll or Next wave; OK to buy, hold or confirm | the same keys |
 | Quit | Back on the title screen, or hold Back | |
 
-<img src="screenshots/wave.png" alt="Wave 16: the potato among ghouls, bats and an eye, with peas flying and a cloud where a monster fell" width="384"> <img src="screenshots/shop.png" alt="The shop after wave 3: three cards, Rate, Multi and Health, each with its price in souls" width="384">
+<img src="screenshots/wave.png" alt="Wave 16: the potato among ghouls, bats and an eye, with peas flying and a cloud where a monster fell" width="384"> <img src="screenshots/shop.png" alt="The shop after wave 7: three cards with their prices in souls, and the buttons Reroll and Next wave below" width="384">
 
-<img src="screenshots/boss.png" alt="Wave 10: the Pumpkin King with his health bar at the top of the arena" width="384">
+<img src="screenshots/boss.png" alt="Wave 10: the Pumpkin King with his health bar at the top of the arena" width="384"> <img src="screenshots/pause.png" alt="The pause screen: health, kills, and the pea gun, weapons and upgrades you have with their levels" width="384">
 
 ## On your real Flipper
 
@@ -79,7 +91,7 @@ After that the game is also listed under Apps → Games. Your best run is kept o
 Every push to `main` is built with ufbt on GitHub for the official firmware, so the code compiles. It has not been played on a real Flipper yet: if something is off, please open an issue. What has been tested besides the build:
 
 - The C version was run on a PC against a small stand-in for the Flipper API, with strict warnings and with address and undefined-behaviour checks on, by a script player for hundreds of games. Those games were also used to set the numbers: how fast monsters come, how tough they get and what upgrades cost.
-- The C version and the browser version were run side by side with the same script and the same random numbers, twice for 6,000 frames: once with only the pea gun and once with all four extra weapons. 5,940 and 5,886 of the screens were the same pixel for pixel, and the game state (wave, health, souls) stayed the same all the way. Now and then a sprite lands one pixel apart, because the Flipper calculates with 32-bit numbers and the browser with 64-bit ones.
+- The C version and the browser version were run side by side with the same script and the same random numbers, twice for 6,000 frames: once with only the pea gun and once with all four extra weapons. 5,877 and 5,813 of the screens were the same pixel for pixel, and the game state (wave, health, souls) stayed the same all the way. Now and then a sprite lands one pixel apart, because the Flipper calculates with 32-bit numbers and the browser with 64-bit ones.
 
 ## Files
 

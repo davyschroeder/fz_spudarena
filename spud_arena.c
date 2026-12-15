@@ -6,11 +6,14 @@
  * You are a potato with a pea gun. Survive twenty waves of monsters, harvest
  * their souls and spend them on upgrades between the waves.
  *
- * D-pad: walk (the pea gun aims and fires by itself)   OK: dash
- * Back: pause   Back on the title screen, or hold Back: quit
- * Shop: Left/Right choose, OK buy, Up reroll, Down next wave
+ * D-pad: walk (the pea gun aims and fires by itself)
+ * OK or Back: pause, with your weapons and upgrades
+ * Back on the title screen, or hold Back: quit
+ * Shop: the D-pad chooses a card, Reroll or Next wave; OK buys or confirms.
+ *       OK on a card you can't pay yet holds it for the next shop.
  * Besides the pea gun the shop sells four more weapons: carrots, onion rings,
- * popcorn and beet bombs. They all fire by themselves.
+ * popcorn and beet bombs. They all fire by themselves. And six items that each
+ * change more than one thing, some for the better and some for the worse.
  */
 #include <furi.h>
 #include <gui/gui.h>
@@ -57,6 +60,7 @@ static const char* const SPR_BEET[] = {".X..", ".XX.", "XXXX", ".XX."};
 static const char* const SPR_SOUL[] = {".X.", "XX.", "XXX", ".X."};
 static const char* const SPR_MARK[] = {"X...X", ".X.X.", "..X..", ".X.X.", "X...X"};
 static const char* const SPR_HEART[] = {".X.X.", "XXXXX", "XXXXX", ".XXX.", "..X.."};
+static const char* const SPR_LOCK[] = {".XXX.", "X...X", "X...X", "XXXXX", "XX.XX", "XXXXX"};
 
 /* the upgrade icons in the shop, 9 by 9 */
 static const char* const ICONS[][9] = {
@@ -70,10 +74,17 @@ static const char* const ICONS[][9] = {
     {".XX...XX.", "X..X.X..X", "X...X...X", "X..XXX..X", "X.XXXXX.X", ".X.XXX.X.", "..X.X.X..", "...X.X...", "....X...."}, /* regen */
     {"XXXXXXXXX", "X.......X", "X.XXXXX.X", "X.XXXXX.X", "X.XXXXX.X", ".X.XXX.X.", ".X.XXX.X.", "..X...X..", "...XXX..."}, /* armor */
     {"XXX...XXX", "XXX...XXX", "X.X...X.X", "X.X...X.X", "X.X...X.X", "X..X.X..X", ".X..X..X.", "..X...X..", "...XXX..."}, /* magnet */
+    {"....X....", "...XXX...", "....X....", "..X.X.X..", "...XXX...", "..X.X.X..", "...XXX...", "....X....", "....X...."}, /* harvest */
     {".......X.", "......X.X", ".....XXX.", "....XXX..", "...XXX...", "..XXX....", ".XXX.....", ".XX......", "X........"}, /* carrot */
     {"...XXX...", ".XX...XX.", ".X.XXX.X.", "X.X...X.X", "X.X...X.X", "X.X...X.X", ".X.XXX.X.", ".XX...XX.", "...XXX..."}, /* onion rings */
     {"...X.X...", "..XXXXX..", ".XX.X.XX.", "..XXXXX..", ".XX.X.XX.", "..XXXXX..", ".XX.X.XX.", "..XXXXX..", "...X.X..."}, /* corn */
     {"....X....", "...X.....", "...X.....", "..XXXX...", ".XXXXXX..", "XXXXXXXX.", "XXXXXXXX.", ".XXXXXX..", "..XXXX..."}, /* beet bomb */
+    {"XXXXXXXXX", "X.X.X.X.X", "XXXXXXXXX", "....X....", "....X....", "....X....", "....X....", "...XXX...", "...XXX..."}, /* masher */
+    {"X.X.X.X..", "X.X.X.X..", "X.X.X.X..", "XXXXXXXX.", "X......X.", "X......X.", ".X....X..", ".X....X..", "..XXXX..."}, /* fryer */
+    {"X........", ".X.......", "..X......", "...XXXXX.", "...X...XX", "...XXXXX.", "....X....", "....X....", "....X...."}, /* peeler */
+    {"....X....", "...XXX...", "X.XXXXX.X", ".XXXXXXX.", "..XXXXX..", ".XXXXXXX.", "X.XXXXX.X", "...XXX...", "....X...."}, /* spudnik */
+    {"..XXXXX..", "XXXXXXXXX", "X.......X", "X.X.X.X.X", "X.X.X.X.X", "X.X.X.X.X", "X.......X", ".XXXXXXX.", "........."}, /* compost */
+    {"....X....", "...XXX...", "..XXXXX..", ".XXXXXXX.", "XXXXXXXXX", "X.......X", ".XXXXXXX.", ".........", "........."}, /* pot lid */
 };
 
 /* ---------- the 3x5 pixel font: 15 cells per glyph, row by row ---------- */
@@ -139,17 +150,36 @@ typedef struct {
 } AppEvent;
 
 typedef enum { EnGhoul, EnBat, EnEye, EnBrute, EnBoss } EnemyKind;
-/* the last four are weapons: level 0 means you don't have it yet */
-typedef enum { UpDamage, UpRate, UpRange, UpMulti, UpPierce, UpSpeed, UpHealth, UpRegen, UpArmor, UpMagnet, WpCarrot, WpOnion, WpCorn, WpBeet, UP_COUNT } UpKind;
+/* then four weapons (level 0 means you don't have it yet) and six items you can buy once */
+typedef enum { UpDamage, UpRate, UpRange, UpMulti, UpPierce, UpSpeed, UpHealth, UpRegen, UpArmor, UpMagnet, UpHarvest, WpCarrot, WpOnion, WpCorn, WpBeet,
+               ItMasher, ItFryer, ItPeeler, ItSpudnik, ItCompost, ItPotLid, UP_COUNT } UpKind;
+#define FIRST_ITEM ItMasher
 #define FIRST_WEAPON WpCarrot
+#define IS_WEAPON(u) ((u) >= FIRST_WEAPON && (u) < FIRST_ITEM)
 
-static const char* const UP_NAME[UP_COUNT] = {"DAMAGE", "RATE", "RANGE", "MULTI", "PIERCE", "SPEED", "HEALTH", "REGEN", "ARMOR", "MAGNET", "CARROT", "ONION", "CORN", "BEET"};
+static const char* const UP_NAME[UP_COUNT] = {"DAMAGE", "RATE", "RANGE", "MULTI", "PIERCE", "SPEED", "HEALTH", "REGEN", "ARMOR", "MAGNET", "HARVEST", "CARROT", "ONION", "CORN", "BEET",
+                                              "MASHER", "FRYER", "PEELER", "SPUDNIK", "COMPOST", "POT LID"};
 static const char* const UP_DESC[UP_COUNT] = {"+1 DAMAGE PER PEA", "SHOOT FASTER", "SHOOT FARTHER", "ONE MORE PEA PER SHOT",
                                               "PEAS GO THROUGH ONE MORE", "WALK FASTER", "+3 MAX HP", "HEAL OVER TIME",
-                                              "TAKE LESS DAMAGE", "PULL SOULS FROM FARTHER", "THROWS CARROTS THAT PIERCE ALL",
-                                              "ONION RINGS CIRCLE AROUND YOU", "POPCORN BURSTS ALL AROUND", "LOBS BEET BOMBS THAT BLAST"};
-static const uint8_t UP_COST[UP_COUNT] = {6, 6, 4, 12, 9, 5, 5, 7, 8, 4, 10, 9, 9, 12};
-static const uint8_t UP_MAX[UP_COUNT] = {6, 5, 4, 3, 3, 4, 5, 4, 3, 3, 3, 3, 3, 3};
+                                              "TAKE LESS DAMAGE", "PULL SOULS FROM FARTHER", "MORE SOULS AFTER EVERY WAVE",
+                                              "THROWS CARROTS THAT PIERCE ALL",
+                                              "ONION RINGS CIRCLE AROUND YOU", "POPCORN BURSTS ALL AROUND", "LOBS BEET BOMBS THAT BLAST",
+                                              "", "", "", "", "", ""}; /* an item lists what it changes instead */
+static const uint8_t UP_COST[UP_COUNT] = {6, 6, 4, 12, 9, 5, 5, 7, 8, 4, 8, 10, 9, 9, 12, 9, 9, 9, 8, 8, 8};
+/* what each item changes: an upgrade and how many levels up or down; for Health it's max health
+   itself, for Harvest the souls per wave */
+typedef struct {
+    int8_t stat, amount;
+} Effect;
+static const Effect ITEM_FX[6][3] = {
+    {{UpDamage, 2}, {UpRate, -1}, {-1, 0}},                 /* masher */
+    {{UpRate, 2}, {UpArmor, -1}, {-1, 0}},                  /* fryer */
+    {{UpPierce, 1}, {UpRange, 1}, {UpDamage, -1}},          /* peeler */
+    {{UpSpeed, 2}, {UpHealth, -3}, {-1, 0}},                /* spudnik */
+    {{UpHarvest, 6}, {UpSpeed, -1}, {-1, 0}},               /* compost */
+    {{UpArmor, 2}, {UpSpeed, -1}, {UpRate, -1}},            /* pot lid */
+};
+static const uint8_t UP_MAX[UP_COUNT] = {6, 5, 4, 3, 3, 4, 5, 4, 3, 3, 5, 3, 3, 3, 3, 1, 1, 1, 1, 1, 1};
 
 typedef struct {
     float x, y, vx, vy;
@@ -193,7 +223,7 @@ typedef struct {
     uint32_t tick;
     /* the potato */
     float px, py, fx, fy; /* position and the way it faces */
-    int hp, maxhp, inv, dash, dash_cool, gun_cool, regen_t;
+    int hp, maxhp, inv, gun_cool, regen_t, soul_snd;
     bool up, down, left, right;
     /* the run */
     int wave, wave_t, spawn_t, souls, harvested, kills, best_wave, best_kills, msg_t, shake;
@@ -202,8 +232,10 @@ typedef struct {
     uint8_t lvl[UP_COUNT];
     /* the shop */
     uint8_t offer[3];
-    bool sold[3];
-    int sel, rerolls;
+    bool sold[3], held[3]; /* held: kept for the next shop and through rerolls */
+    int sel, rerolls, shop_lock; /* sel: 0-2 the cards, 3 Reroll, 4 Next wave */
+    int harvest, last_harvest;   /* souls you get after every wave, and how many you got after the last one */
+    int8_t bonus[UP_COUNT];      /* what the items add to (or take from) the upgrades */
     Enemy en[MAX_ENEMIES];
     Shot peas[MAX_PEAS];
     Shot seeds[MAX_SEEDS];
@@ -220,7 +252,21 @@ static const NotificationSequence seq_start = {
 static const NotificationSequence seq_hurt = {
     &message_vibro_on, &message_note_c3, &message_delay_50, &message_note_a2, &message_delay_50,
     &message_sound_off, &message_vibro_off, NULL};
-static const NotificationSequence seq_dash = {&message_note_e6, &message_delay_10, &message_note_a6, &message_delay_10, &message_sound_off, NULL};
+static const NotificationSequence seq_move = {&message_note_c6, &message_delay_10, &message_sound_off, NULL};
+static const NotificationSequence seq_hold = {&message_note_e5, &message_delay_25, &message_note_a5, &message_delay_50, &message_sound_off, NULL};
+static const NotificationSequence seq_unhold = {&message_note_a5, &message_delay_25, &message_note_e5, &message_delay_50, &message_sound_off, NULL};
+static const NotificationSequence seq_pause = {&message_note_e5, &message_delay_50, &message_note_c5, &message_delay_50, &message_sound_off, NULL};
+static const NotificationSequence seq_resume = {&message_note_c5, &message_delay_50, &message_note_e5, &message_delay_50, &message_sound_off, NULL};
+static const NotificationSequence seq_reroll = {
+    &message_note_g5, &message_delay_25, &message_note_c6, &message_delay_25, &message_note_e6, &message_delay_25, &message_sound_off, NULL};
+static const NotificationSequence seq_weapon = {
+    &message_note_c6, &message_delay_50, &message_note_e6, &message_delay_50, &message_note_g6, &message_delay_50,
+    &message_note_c7, &message_delay_100, &message_sound_off, NULL};
+static const NotificationSequence seq_soul = {&message_note_a6, &message_delay_10, &message_sound_off, NULL};
+static const NotificationSequence seq_count = {&message_note_c5, &message_delay_25, &message_sound_off, NULL};
+static const NotificationSequence seq_bossdown = {
+    &message_note_g4, &message_delay_50, &message_note_c5, &message_delay_50, &message_note_e5, &message_delay_50,
+    &message_note_g5, &message_delay_50, &message_note_c6, &message_delay_250, &message_sound_off, NULL};
 static const NotificationSequence seq_clear = {
     &message_note_c6, &message_delay_50, &message_note_e6, &message_delay_50, &message_note_g6,
     &message_delay_50, &message_note_c7, &message_delay_100, &message_sound_off, NULL};
@@ -260,20 +306,28 @@ static void say(Game* g, const char* m) {
 }
 
 /* ---------- numbers that follow from the upgrades ---------- */
+/* an upgrade's level with what the items add or take away; can go below zero */
+static int eff(const Game* g, int k) {
+    return g->lvl[k] + g->bonus[k];
+}
+static int at_least(int v, int lo) {
+    return v < lo ? lo : v;
+}
 static int pea_damage(const Game* g) {
-    return 3 + g->lvl[UpDamage];
+    return at_least(3 + eff(g, UpDamage), 1);
 }
 static int fire_delay(const Game* g) {
-    return 16 - 2 * g->lvl[UpRate];
+    return at_least(16 - 2 * eff(g, UpRate), 4);
 }
 static float gun_range(const Game* g) {
-    return 46.0f + 12.0f * g->lvl[UpRange];
+    return (float)at_least(46 + 12 * eff(g, UpRange), 24);
 }
 static float walk_speed(const Game* g) {
-    return 0.95f + 0.12f * g->lvl[UpSpeed];
+    float v = 0.95f + 0.12f * eff(g, UpSpeed);
+    return v < 0.5f ? 0.5f : v;
 }
 static float magnet(const Game* g) {
-    return 12.0f + 10.0f * g->lvl[UpMagnet];
+    return (float)at_least(12 + 10 * eff(g, UpMagnet), 6);
 }
 static int up_cost(const Game* g, int k) {
     return UP_COST[k] * (2 + g->lvl[k]) * (4 + g->wave) / 8;
@@ -348,9 +402,11 @@ static void game_reset(Game* g) {
     g->souls = 0;
     g->harvested = 0;
     g->kills = 0;
+    g->harvest = 0;
+    memset(g->bonus, 0, sizeof(g->bonus));
+    g->last_harvest = 0;
     g->maxhp = 12;
-    g->dash = 0;
-    g->dash_cool = 0;
+    g->soul_snd = 0;
     g->gun_cool = 10;
     g->regen_t = 0;
     g->fx = 1;
@@ -358,6 +414,7 @@ static void game_reset(Game* g) {
     g->shake = 0;
     g->new_best = false;
     memset(g->lvl, 0, sizeof(g->lvl));
+    memset(g->held, 0, sizeof(g->held));
     start_wave(g);
 }
 
@@ -452,8 +509,8 @@ static void fire_seed(Game* g, float x, float y, float dx, float dy, float speed
 }
 
 static void hurt(Game* g, int dmg, NotificationApp* n) {
-    if(g->inv > 0 || g->dash > 0) return;
-    dmg -= g->lvl[UpArmor];
+    if(g->inv > 0) return;
+    dmg -= eff(g, UpArmor);
     if(dmg < 1) dmg = 1;
     g->hp -= dmg;
     g->inv = 40;
@@ -461,21 +518,28 @@ static void hurt(Game* g, int dmg, NotificationApp* n) {
     if(n) notification_message(n, &seq_hurt);
 }
 
+/* is upgrade k already on another card (one that's held, or one rolled before card i)? */
+static bool on_other_card(const Game* g, int i, int k) {
+    for(int j = 0; j < 3; j++)
+        if(j != i && (g->held[j] || j < i) && g->offer[j] == k) return true;
+    return false;
+}
+
 static void roll_offers(Game* g) {
     for(int i = 0; i < 3; i++) {
+        if(g->held[i]) {
+            g->sold[i] = false;
+            continue;
+        }
         int k = 0;
         for(int t = 0; t < 50; t++) {
-            k = rndi(UP_COUNT);
-            bool dup = false;
-            for(int j = 0; j < i; j++)
-                if(g->offer[j] == k) dup = true;
-            if(!dup && g->lvl[k] < UP_MAX[k]) break;
+            /* mostly upgrades, now and then a weapon, less often an item */
+            int r = rndi(100);
+            k = r < 18 ? FIRST_ITEM + rndi(6) : r < 38 ? FIRST_WEAPON + rndi(4) : rndi(FIRST_WEAPON);
+            if(!on_other_card(g, i, k) && g->lvl[k] < UP_MAX[k]) break;
         }
-        bool dup = false;
-        for(int j = 0; j < i; j++)
-            if(g->offer[j] == k) dup = true;
         g->offer[i] = (uint8_t)k;
-        g->sold[i] = dup || g->lvl[k] >= UP_MAX[k]; /* nothing left to offer here */
+        g->sold[i] = on_other_card(g, i, k) || g->lvl[k] >= UP_MAX[k]; /* nothing left to offer here */
     }
 }
 
@@ -487,6 +551,11 @@ static void end_wave(Game* g, NotificationApp* n) {
             g->harvested += g->so[i].value;
         }
     clear_field(g);
+    /* Harvest: souls for every wave you survive, and the harvest grows a little each time */
+    g->last_harvest = g->harvest;
+    g->souls += g->harvest;
+    g->harvested += g->harvest;
+    if(g->harvest > 0) g->harvest += g->harvest / 10 > 1 ? g->harvest / 10 : 1;
     if(g->wave >= LAST_WAVE) {
         g->st = StWin;
         g->tick = 0;
@@ -502,6 +571,7 @@ static void end_wave(Game* g, NotificationApp* n) {
     g->st = StShop;
     g->sel = 0;
     g->rerolls = 0;
+    g->shop_lock = 20; /* keys still held from the wave can't buy or start anything */
     roll_offers(g);
     if(n) notification_message(n, &seq_clear);
 }
@@ -578,7 +648,7 @@ static const int8_t RAY[16][2] = {{100, 0}, {92, 38}, {71, 71}, {38, 92}, {0, 10
 
 static void weapons(Game* g) {
     float cx = g->px + 3, cy = g->py + 3;
-    int bonus = g->lvl[UpDamage];
+    int bonus = eff(g, UpDamage);
     for(int w = 0; w < 4; w++)
         if(g->wcool[w] > 0) g->wcool[w]--;
     /* carrots: slow, and they go through every monster on the way */
@@ -587,7 +657,7 @@ static void weapons(Game* g) {
         if(t) {
             float dx = t->x + t->w / 2.0f - cx, dy = t->y + t->h / 2.0f - cy, d = sqrtf(dx * dx + dy * dy);
             if(d < 0.01f) d = 0.01f;
-            new_shot(g, ShCarrot, cx - 1, cy - 1, dx / d * 1.8f, dy / d * 1.8f, 70, 4 + 2 * g->lvl[WpCarrot] + bonus, 99);
+            new_shot(g, ShCarrot, cx - 1, cy - 1, dx / d * 1.8f, dy / d * 1.8f, 70, at_least(4 + 2 * g->lvl[WpCarrot] + bonus, 1), 99);
             g->wcool[0] = weapon_delay(g, 66, 12, WpCarrot);
         }
     }
@@ -596,7 +666,7 @@ static void weapons(Game* g) {
         int n = 4 + 4 * g->lvl[WpCorn], step = 16 / n;
         if(step < 1) step = 1;
         for(int k = 0; k < 16; k += step)
-            new_shot(g, ShCorn, cx - 1, cy - 1, RAY[k][0] * 0.022f, RAY[k][1] * 0.022f, 14, 2 + bonus, g->lvl[UpPierce]);
+            new_shot(g, ShCorn, cx - 1, cy - 1, RAY[k][0] * 0.022f, RAY[k][1] * 0.022f, 14, at_least(2 + bonus, 1), at_least(eff(g, UpPierce), 0));
         g->wcool[2] = weapon_delay(g, 56, 8, WpCorn);
     }
     /* beet bombs: lobbed onto a monster, then a blast that hurts all around */
@@ -604,7 +674,7 @@ static void weapons(Game* g) {
         Enemy* t = nearest(g, cx, cy, gun_range(g) + 30);
         if(t) {
             float tx = t->x + t->w / 2.0f, ty = t->y + t->h / 2.0f;
-            Shot* s = new_shot(g, ShBomb, cx - 1, cy - 1, (tx - cx) / 20.0f, (ty - cy) / 20.0f, 20, 5 + 3 * g->lvl[WpBeet] + bonus, 0);
+            Shot* s = new_shot(g, ShBomb, cx - 1, cy - 1, (tx - cx) / 20.0f, (ty - cy) / 20.0f, 20, at_least(5 + 3 * g->lvl[WpBeet] + bonus, 1), 0);
             if(s) {
                 s->tx = tx;
                 s->ty = ty;
@@ -634,7 +704,7 @@ static void onions(Game* g) {
             Enemy* e = &g->en[i];
             if(!e->alive || e->orb > 0) continue;
             if(ox + 3 > e->x && ox - 2 < e->x + e->w && oy + 3 > e->y && oy - 2 < e->y + e->h) {
-                e->hp -= 2 + n + g->lvl[UpDamage];
+                e->hp -= at_least(2 + n + eff(g, UpDamage), 1);
                 e->hit = 3;
                 e->orb = 15;
                 if(e->hp <= 0) kill_enemy(g, e);
@@ -685,10 +755,10 @@ static void shoot(Game* g) {
     float dx = tgt->x + tgt->w / 2.0f - cx, dy = tgt->y + tgt->h / 2.0f - cy, d = sqrtf(dx * dx + dy * dy);
     if(d < 0.01f) d = 0.01f;
     float a = atan2f(dy, dx);
-    int n = 1 + g->lvl[UpMulti];
+    int n = 1 + at_least(eff(g, UpMulti), 0);
     for(int k = 0; k < n; k++) {
         float aa = a + (k - (n - 1) / 2.0f) * 0.22f;
-        new_shot(g, ShPea, cx - 1, cy - 1, cosf(aa) * 2.6f, sinf(aa) * 2.6f, r / 2.6f + 2, pea_damage(g), g->lvl[UpPierce]);
+        new_shot(g, ShPea, cx - 1, cy - 1, cosf(aa) * 2.6f, sinf(aa) * 2.6f, r / 2.6f + 2, pea_damage(g), at_least(eff(g, UpPierce), 0));
     }
     g->fx = dx / d;
     g->fy = dy / d;
@@ -788,29 +858,22 @@ static void game_update(Game* g, NotificationApp* n) {
     if(g->msg_t > 0) g->msg_t--;
     for(int i = 0; i < MAX_PUFFS; i++)
         if(g->pf[i].t > 0) g->pf[i].t--;
+    if(g->st == StShop && g->shop_lock > 0) g->shop_lock--;
     if(g->st != StPlay) return;
     if(g->shake > 0) g->shake--;
+    if(g->soul_snd > 0) g->soul_snd--;
 
-    /* walking, and the dash */
+    /* walking */
     float mx = (g->right ? 1.0f : 0.0f) - (g->left ? 1.0f : 0.0f), my = (g->down ? 1.0f : 0.0f) - (g->up ? 1.0f : 0.0f);
     if(mx != 0 && my != 0) {
         mx *= 0.7071f;
         my *= 0.7071f;
     }
     float sp = walk_speed(g);
-    if(g->dash > 0) {
-        g->dash--;
-        sp *= 3.2f;
-        if(mx == 0 && my == 0) {
-            mx = g->fx;
-            my = g->fy;
-        }
-    }
-    if(g->dash_cool > 0) g->dash_cool--;
     g->px = clampf(g->px + mx * sp, 0, SCREEN_W - 7);
     g->py = clampf(g->py + my * sp, TOP, SCREEN_H - 7);
     if(g->inv > 0) g->inv--;
-    if(g->lvl[UpRegen] > 0 && g->hp < g->maxhp && ++g->regen_t >= (12 - 2 * g->lvl[UpRegen]) * FPS) {
+    if(eff(g, UpRegen) > 0 && g->hp < g->maxhp && ++g->regen_t >= at_least(12 - 2 * eff(g, UpRegen), 2) * FPS) {
         g->regen_t = 0;
         g->hp++;
     }
@@ -826,6 +889,8 @@ static void game_update(Game* g, NotificationApp* n) {
             notification_message(n, &seq_boss);
         }
     }
+    if(!g->boss_wave && (g->wave_t == 3 * FPS + 1 || g->wave_t == 2 * FPS + 1 || g->wave_t == FPS + 1))
+        notification_message(n, &seq_count);
     if(!g->boss_wave && --g->wave_t <= 0) {
         end_wave(g, n);
         return;
@@ -928,6 +993,10 @@ static void game_update(Game* g, NotificationApp* n) {
             s->alive = false;
             g->souls += s->value;
             g->harvested += s->value;
+            if(g->soul_snd == 0) {
+                notification_message(n, &seq_soul);
+                g->soul_snd = 6;
+            }
         } else if(d < mr) {
             s->x += dx / d * 1.6f;
             s->y += dy / d * 1.6f;
@@ -942,33 +1011,65 @@ static void game_update(Game* g, NotificationApp* n) {
     if(g->boss_wave && g->boss_out && !boss_alive) {
         for(int i = 0; i < MAX_ENEMIES; i++)
             if(g->en[i].alive) kill_enemy(g, &g->en[i]);
+        if(g->wave < LAST_WAVE) notification_message(n, &seq_bossdown);
         end_wave(g, n);
     }
 }
 
-static void do_dash(Game* g, NotificationApp* n) {
-    if(g->dash_cool > 0) return;
-    g->dash = 7;
-    g->dash_cool = 50;
-    if(n) notification_message(n, &seq_dash);
-}
-
+/* the shop: three cards on top, Reroll and Next wave below; OK buys or confirms */
 static void shop_key(Game* g, InputKey k, NotificationApp* n) {
-    if(k == InputKeyLeft) g->sel = (g->sel + 2) % 3;
-    if(k == InputKeyRight) g->sel = (g->sel + 1) % 3;
-    if(k == InputKeyOk) {
+    if(g->shop_lock > 0) return;
+    int was = g->sel;
+    if(g->sel < 3) {
+        if(k == InputKeyLeft) g->sel = (g->sel + 2) % 3;
+        if(k == InputKeyRight) g->sel = (g->sel + 1) % 3;
+        if(k == InputKeyDown) g->sel = g->sel == 0 ? 3 : 4;
+    } else {
+        if(k == InputKeyLeft || k == InputKeyRight) g->sel = g->sel == 3 ? 4 : 3;
+        if(k == InputKeyUp) g->sel = g->sel == 3 ? 0 : 2;
+    }
+    if(g->sel != was) {
+        if(n) notification_message(n, &seq_move);
+        return;
+    }
+    if(k != InputKeyOk) return;
+    if(g->sel < 3) {
         int u = g->offer[g->sel], c = up_cost(g, u);
-        if(g->sold[g->sel] || g->souls < c) {
+        if(g->sold[g->sel]) {
             if(n) notification_message(n, &seq_nope);
+            return;
+        }
+        if(g->souls < c) {
+            /* not enough souls: hold the card for the next shop, or let it go again */
+            g->held[g->sel] = !g->held[g->sel];
+            if(n) notification_message(n, g->held[g->sel] ? &seq_hold : &seq_unhold);
             return;
         }
         g->souls -= c;
         g->lvl[u]++;
         if(u == UpHealth) g->maxhp += 3;
+        if(u == UpHarvest) g->harvest += 4;
+        if(u >= FIRST_ITEM)
+            for(int f = 0; f < 3; f++) {
+                const Effect* fx = &ITEM_FX[u - FIRST_ITEM][f];
+                if(fx->stat < 0) break;
+                if(fx->stat == UpHealth) {
+                    g->maxhp = at_least(g->maxhp + fx->amount, 3);
+                    if(g->hp > g->maxhp) g->hp = g->maxhp;
+                } else if(fx->stat == UpHarvest)
+                    g->harvest = at_least(g->harvest + fx->amount, 0);
+                else
+                    g->bonus[fx->stat] += fx->amount;
+            }
         g->sold[g->sel] = true;
-        if(n) notification_message(n, &seq_buy);
-    }
-    if(k == InputKeyUp) {
+        g->held[g->sel] = false;
+        if(n) {
+            if(IS_WEAPON(u))
+                notification_message(n, &seq_weapon);
+            else
+                notification_message(n, &seq_buy);
+        }
+    } else if(g->sel == 3) {
         int c = reroll_cost(g);
         if(g->souls < c) {
             if(n) notification_message(n, &seq_nope);
@@ -977,9 +1078,8 @@ static void shop_key(Game* g, InputKey k, NotificationApp* n) {
         g->souls -= c;
         g->rerolls++;
         roll_offers(g);
-        if(n) notification_message(n, &seq_buy);
-    }
-    if(k == InputKeyDown) {
+        if(n) notification_message(n, &seq_reroll);
+    } else {
         g->st = StPlay;
         start_wave(g);
         if(n) notification_message(n, &seq_start);
@@ -1000,6 +1100,15 @@ static void spr(Canvas* c, const char* const* s, int rows, int x, int y, bool fl
             canvas_draw_dot(c, x + i, y + j);
         }
     }
+    canvas_set_color(c, ColorBlack);
+}
+
+/* a sprite drawn in light pixels on a dark background, or as usual */
+static void spr_color(Canvas* c, const char* const* s, int rows, int x, int y, bool light) {
+    canvas_set_color(c, light ? ColorWhite : ColorBlack);
+    for(int j = 0; j < rows; j++)
+        for(int i = 0; s[j][i]; i++)
+            if(s[j][i] == 'X') canvas_draw_dot(c, x + i, y + j);
     canvas_set_color(c, ColorBlack);
 }
 
@@ -1073,9 +1182,6 @@ static void draw_hud(Canvas* c, Game* g) {
     int w = text_w(b, 1);
     text(c, b, SCREEN_W - w, 1, 1);
     spr(c, SPR_SOUL, 4, SCREEN_W - w - 5, 2, false, false);
-    /* the dash is ready when this little bar is full */
-    int dc = g->dash_cool > 0 ? (50 - g->dash_cool) * 9 / 50 : 9;
-    canvas_draw_box(c, 96, 3, dc, 1);
     for(int x = 0; x < SCREEN_W; x += 2) canvas_draw_dot(c, x, 8);
 }
 
@@ -1175,7 +1281,7 @@ static void draw_arena(Canvas* c, Game* g) {
             canvas_draw_dot(c, p->x + r - 2 + ox, p->y - r + 2);
         }
     }
-    /* the potato blinks while it can't be hurt; a dash leaves a trail */
+    /* the potato blinks while it can't be hurt */
     if(g->inv == 0 || ((g->tick >> 1) & 1)) {
         bool walking = g->up || g->down || g->left || g->right;
         const char* const* s = (walking && ((g->tick >> 2) & 1)) ? SPR_POTATO2 : SPR_POTATO;
@@ -1187,11 +1293,6 @@ static void draw_arena(Canvas* c, Game* g) {
         /* the pea gun points where it shoots */
         canvas_draw_dot(c, x + 3 + (int)(g->fx * 5), y + 3 + (int)(g->fy * 5));
         canvas_draw_dot(c, x + 3 + (int)(g->fx * 4), y + 3 + (int)(g->fy * 4));
-        if(g->dash > 0) {
-            canvas_draw_dot(c, x + 3 - (int)(g->fx * 7), y + 2);
-            canvas_draw_dot(c, x + 3 - (int)(g->fx * 9), y + 4);
-            canvas_draw_dot(c, x + 3 - (int)(g->fx * 11), y + 3);
-        }
     }
 }
 
@@ -1220,9 +1321,28 @@ static void box_panel(Canvas* c, int x, int y, int w, int h) {
     canvas_draw_frame(c, x + 2, y + 2, w - 4, h - 4);
 }
 
+/* what a card does, as one line: an upgrade's own text, or an item's list of changes */
+static void card_text(int u, char* b, size_t size) {
+    if(u < FIRST_ITEM) {
+        snprintf(b, size, "%s", UP_DESC[u]);
+        return;
+    }
+    b[0] = 0;
+    for(int f = 0; f < 3; f++) {
+        const Effect* fx = &ITEM_FX[u - FIRST_ITEM][f];
+        if(fx->stat < 0) break;
+        size_t len = strlen(b);
+        snprintf(b + len, size - len, "%s%s%d %s", len ? " " : "", fx->amount > 0 ? "+" : "-", abs(fx->amount),
+                 fx->stat == UpHealth ? "HP" : UP_NAME[fx->stat]);
+    }
+}
+
 static void draw_shop(Canvas* c, Game* g) {
     char b[32];
-    snprintf(b, sizeof(b), "WAVE %d DONE", g->wave);
+    if(g->last_harvest > 0)
+        snprintf(b, sizeof(b), "W%d DONE  HARVEST +%d", g->wave, g->last_harvest);
+    else
+        snprintf(b, sizeof(b), "WAVE %d DONE", g->wave);
     text(c, b, 0, 1, 1);
     snprintf(b, sizeof(b), "%d", g->souls);
     int w = text_w(b, 1);
@@ -1231,9 +1351,9 @@ static void draw_shop(Canvas* c, Game* g) {
     for(int x = 0; x < SCREEN_W; x += 2) canvas_draw_dot(c, x, 8);
     for(int i = 0; i < 3; i++) {
         int x = 1 + i * 43, y = 11, u = g->offer[i];
-        bool on = (i == g->sel);
+        bool on = (i == g->sel), locked = g->shop_lock > 0;
         canvas_draw_frame(c, x, y, 40, 35);
-        if(on) {
+        if(on && !locked) {
             canvas_draw_frame(c, x + 1, y + 1, 38, 33);
             if((g->tick >> 3) & 1) {
                 canvas_draw_dot(c, x + 19, y - 2);
@@ -1241,11 +1361,14 @@ static void draw_shop(Canvas* c, Game* g) {
             }
         }
         spr(c, ICONS[u], 9, x + 16, y + 3, false, false);
+        if(g->held[i]) spr(c, SPR_LOCK, 6, x + 3, y + 3, false, false);
         text(c, UP_NAME[u], x + (40 - text_w(UP_NAME[u], 1)) / 2, y + 14, 1);
         if(g->sold[i]) {
             text(c, g->lvl[u] >= UP_MAX[u] && !on ? "MAX" : "SOLD", x + (40 - text_w(g->lvl[u] >= UP_MAX[u] && !on ? "MAX" : "SOLD", 1)) / 2, y + 22, 1);
         } else {
-            if(u >= FIRST_WEAPON && g->lvl[u] == 0)
+            if(u >= FIRST_ITEM)
+                snprintf(b, sizeof(b), "ITEM");
+            else if(IS_WEAPON(u) && g->lvl[u] == 0)
                 snprintf(b, sizeof(b), "NEW");
             else
                 snprintf(b, sizeof(b), "LV%d", g->lvl[u] + 1);
@@ -1257,10 +1380,62 @@ static void draw_shop(Canvas* c, Game* g) {
             if(g->souls < up_cost(g, u) && on && ((g->tick >> 3) & 1)) canvas_draw_line(c, x + 4, y + 30, x + 35, y + 30);
         }
     }
-    text_c(c, UP_DESC[g->offer[g->sel]], 49, 1);
-    snprintf(b, sizeof(b), "^ REROLL %d", reroll_cost(g));
-    text(c, b, 0, 58, 1);
-    text(c, "v NEXT WAVE", SCREEN_W - text_w("v NEXT WAVE", 1), 58, 1);
+    if(g->sel < 3 && !g->sold[g->sel] && g->souls < up_cost(g, g->offer[g->sel]))
+        text_c(c, g->held[g->sel] ? "HELD - OK = LET GO" : "TOO FEW SOULS - OK = HOLD", 47, 1);
+    else if(g->sel < 3) {
+        card_text(g->offer[g->sel], b, sizeof(b));
+        text_c(c, b, 47, 1);
+    }
+    else if(g->sel == 3)
+        text_c(c, "ROLL THREE NEW CARDS", 47, 1);
+    else {
+        snprintf(b, sizeof(b), "START WAVE %d", g->wave + 1);
+        text_c(c, b, 47, 1);
+    }
+    /* the two buttons; the chosen one is dark */
+    for(int i = 0; i < 2; i++) {
+        int x = i == 0 ? 1 : 66, on = (g->sel == 3 + i) && g->shop_lock == 0;
+        canvas_draw_frame(c, x, 53, 61, 11);
+        if(on) canvas_draw_box(c, x + 1, 54, 59, 9);
+        canvas_set_color(c, on ? ColorWhite : ColorBlack);
+        if(i == 0) {
+            snprintf(b, sizeof(b), "REROLL %d", reroll_cost(g));
+            int tw = text_w(b, 1) + 5;
+            text(c, b, x + (61 - tw) / 2, 56, 1);
+            canvas_set_color(c, on ? ColorWhite : ColorBlack);
+            spr_color(c, SPR_SOUL, 4, x + (61 - tw) / 2 + tw - 3, 56, on);
+        } else
+            text(c, "NEXT WAVE", x + (61 - text_w("NEXT WAVE", 1)) / 2, 56, 1);
+        canvas_set_color(c, ColorBlack);
+    }
+}
+
+/* the pause screen: how you're doing, and everything you have */
+static void draw_stats(Canvas* c, Game* g) {
+    char b[32];
+    snprintf(b, sizeof(b), "PAUSED  WAVE %d", g->wave);
+    text(c, b, 0, 1, 1);
+    snprintf(b, sizeof(b), "%d", g->souls);
+    int w = text_w(b, 1);
+    text(c, b, SCREEN_W - w, 1, 1);
+    spr(c, SPR_SOUL, 4, SCREEN_W - w - 5, 2, false, false);
+    for(int x = 0; x < SCREEN_W; x += 2) canvas_draw_dot(c, x, 8);
+    snprintf(b, sizeof(b), "HP %d/%d  KILLS %d", g->hp, g->maxhp, g->kills);
+    text(c, b, 0, 11, 1);
+    /* the weapons you bought, then the upgrades, then the items: three columns */
+    int n = 0;
+    for(int k = 0; k < UP_COUNT; k++) {
+        int u = k < 4 ? FIRST_WEAPON + k : (k < FIRST_WEAPON + 4 ? k - 4 : k);
+        if(g->lvl[u] == 0) continue;
+        if(u >= FIRST_ITEM)
+            snprintf(b, sizeof(b), "%s", UP_NAME[u]);
+        else
+            snprintf(b, sizeof(b), "%s %d", UP_NAME[u], g->lvl[u]);
+        text(c, b, (n % 3) * 43, 17 + (n / 3) * 6, 1);
+        n++;
+    }
+    if(n == 0) text(c, "ONLY THE PEA GUN SO FAR", 0, 17, 1);
+    text_c(c, "OK = GO ON   HOLD BACK = QUIT", 59, 1);
 }
 
 static void draw_cb(Canvas* c, void* ctx) {
@@ -1276,16 +1451,14 @@ static void draw_cb(Canvas* c, void* ctx) {
     case StShop:
         draw_shop(c, g);
         break;
+    case StPause:
+        draw_stats(c, g);
+        break;
     default:
         draw_hud(c, g);
         draw_arena(c, g);
         if(g->msg_t > 0 && ((g->msg_t >> 2) & 1) && g->st == StPlay) text_rim(c, g->msg, 20);
-        if(g->st == StPause) {
-            box_panel(c, 22, 19, 84, 28);
-            text_c(c, "PAUSED", 24, 1);
-            text_c(c, "OK = GO ON", 32, 1);
-            text_c(c, "HOLD BACK = QUIT", 39, 1);
-        } else if(g->st == StOver || g->st == StWin) {
+        if(g->st == StOver || g->st == StWin) {
             box_panel(c, 12, 12, 104, 44);
             text_c(c, g->st == StWin ? "YOU SURVIVED!" : "MASHED!", 17, 1);
             snprintf(b, sizeof(b), "WAVE %d   KILLS %d", g->wave, g->kills);
@@ -1341,10 +1514,17 @@ static bool handle_input(Game* g, InputEvent* e, NotificationApp* n) {
             }
             break;
         case StPlay:
-            if(e->key == InputKeyOk) do_dash(g, n);
+            if(e->key == InputKeyOk) {
+                g->back_to = StPlay;
+                g->st = StPause;
+                if(n) notification_message(n, &seq_pause);
+            }
             break;
         case StPause:
-            if(e->key == InputKeyOk) g->st = g->back_to;
+            if(e->key == InputKeyOk) {
+                g->st = g->back_to;
+                if(n) notification_message(n, &seq_resume);
+            }
             break;
         case StShop:
             if(e->key != InputKeyBack) shop_key(g, e->key, n);
@@ -1364,8 +1544,11 @@ static bool handle_input(Game* g, InputEvent* e, NotificationApp* n) {
         else if(g->st == StPlay || g->st == StShop) {
             g->back_to = g->st;
             g->st = StPause;
-        } else if(g->st == StPause)
+            if(n) notification_message(n, &seq_pause);
+        } else if(g->st == StPause) {
             g->st = g->back_to;
+            if(n) notification_message(n, &seq_resume);
+        }
         else if(g->st == StOver || g->st == StWin)
             g->st = StTitle;
     }

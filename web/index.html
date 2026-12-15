@@ -113,6 +113,9 @@ a.fz-pick:hover{border-color:var(--line-strong);transform:translateY(-2px)}
 .fz-build{margin:1rem 0 .6rem;border:1px solid var(--line);border-radius:12px;padding:.5rem .8rem}
 .fz-build summary{cursor:pointer;font-weight:600}
 .fz-build[open] summary{margin-bottom:.6rem}
+
+/* the line that shows up under the handheld once a game controller is seen (fz-gamepad.js) */
+.fz-pad-hint{flex-basis:100%;font-size:.88rem}
 </style>
 </head>
 <body>
@@ -138,7 +141,7 @@ a.fz-pick:hover{border-color:var(--line-strong);transform:translateY(-2px)}
     </div>
     </div>
     <div class="fz-bar">
-      <span><kbd>←</kbd> <kbd>↑</kbd> <kbd>↓</kbd> <kbd>→</kbd> walk · <kbd>OK</kbd> / <kbd>Space</kbd> dash · <kbd>Esc</kbd> pause</span>
+      <span><kbd>←</kbd> <kbd>↑</kbd> <kbd>↓</kbd> <kbd>→</kbd> walk · <kbd>OK</kbd> / <kbd>Space</kbd> pause and stats · <kbd>Esc</kbd> pause</span>
       <button type="button" class="fz-btn snd" aria-pressed="true">Sound: on</button>
     </div>
 
@@ -146,12 +149,12 @@ a.fz-pick:hover{border-color:var(--line-strong);transform:translateY(-2px)}
       <div>
         <h2>How to play</h2>
         <ul class="fz-rules">
-          <li><canvas width="16" height="16" data-s="potato"></canvas><span>Walk with the D-pad. Your pea gun aims at the nearest monster and fires by itself. OK is a dash: a quick dart during which nothing can hurt you.</span></li>
+          <li><canvas width="16" height="16" data-s="potato"></canvas><span>Walk with the D-pad. Your pea gun aims at the nearest monster and fires by itself. OK pauses the game and shows your weapons and upgrades.</span></li>
           <li><canvas width="16" height="16" data-s="ghoul"></canvas><span>A blinking cross shows where a monster comes up. Ghouls walk at you, bats flutter, eyes spit seeds from a distance and brutes push through everything.</span></li>
-          <li><canvas width="16" height="16" data-s="soul"></canvas><span>Monsters drop souls. After each wave the shop opens: Left and Right choose, OK buys, Up rolls new upgrades, Down starts the next wave.</span></li>
+          <li><canvas width="16" height="16" data-s="soul"></canvas><span>Monsters drop souls. After each wave the shop opens: choose a card with the D-pad and buy it with OK. Too few souls? OK holds the card for the next shop. Reroll and Next wave are buttons at the bottom, so a wave only starts when you pick it.</span></li>
           <li><canvas width="16" height="16" data-s="boss"></canvas><span>Waves 10 and 20 belong to the Pumpkin King. Beat him twice and you've survived the harvest.</span></li>
         </ul>
-        <p class="fz-note">Ten upgrades: damage, fire rate, range, more peas, piercing peas, speed, health, regeneration, armour and a soul magnet. You start every wave with full health.</p>
+        <p class="fz-note">Eleven upgrades: damage, fire rate, range, more peas, piercing peas, speed, health, regeneration, armour, a soul magnet and harvest, which gives you souls after every wave. Now and then the shop also has an item that changes more than one thing at once, some for the better and some for the worse. You start every wave with full health.</p>
         <p class="fz-note">The shop also sells four more weapons that fire by themselves: carrots that go through everything, onion rings that circle around you, popcorn that bursts in all directions and beet bombs that blast everything around them. Buy one again to level it up.</p>
       </div>
       <div>
@@ -223,6 +226,7 @@ const SPR_BEET=[".X..",".XX.","XXXX",".XX."];
 const SPR_SOUL=[".X.","XX.","XXX",".X."];
 const SPR_MARK=["X...X",".X.X.","..X..",".X.X.","X...X"];
 const SPR_HEART=[".X.X.","XXXXX","XXXXX",".XXX.","..X.."];
+const SPR_LOCK=[".XXX.","X...X","X...X","XXXXX","XX.XX","XXXXX"];
 const ICONS=[
  ["....X....","...XXX...","..XXXXX..","...XXX...","X..XXX..X",".X.XXX.X.","...XXX...","...XXX...","....X...."],
  ["X...X....",".X...X...","..X...X..","...X...X.","....X...X","...X...X.","..X...X..",".X...X...","X...X...."],
@@ -234,23 +238,42 @@ const ICONS=[
  [".XX...XX.","X..X.X..X","X...X...X","X..XXX..X","X.XXXXX.X",".X.XXX.X.","..X.X.X..","...X.X...","....X...."],
  ["XXXXXXXXX","X.......X","X.XXXXX.X","X.XXXXX.X","X.XXXXX.X",".X.XXX.X.",".X.XXX.X.","..X...X..","...XXX..."],
  ["XXX...XXX","XXX...XXX","X.X...X.X","X.X...X.X","X.X...X.X","X..X.X..X",".X..X..X.","..X...X..","...XXX..."],
+ ["....X....","...XXX...","....X....","..X.X.X..","...XXX...","..X.X.X..","...XXX...","....X....","....X...."],
  [".......X.","......X.X",".....XXX.","....XXX..","...XXX...","..XXX....",".XXX.....",".XX......","X........"],
  ["...XXX...",".XX...XX.",".X.XXX.X.","X.X...X.X","X.X...X.X","X.X...X.X",".X.XXX.X.",".XX...XX.","...XXX..."],
  ["...X.X...","..XXXXX..",".XX.X.XX.","..XXXXX..",".XX.X.XX.","..XXXXX..",".XX.X.XX.","..XXXXX..","...X.X..."],
  ["....X....","...X.....","...X.....","..XXXX...",".XXXXXX..","XXXXXXXX.","XXXXXXXX.",".XXXXXX..","..XXXX..."],
+ ["XXXXXXXXX","X.X.X.X.X","XXXXXXXXX","....X....","....X....","....X....","....X....","...XXX...","...XXX..."],
+ ["X.X.X.X..","X.X.X.X..","X.X.X.X..","XXXXXXXX.","X......X.","X......X.",".X....X..",".X....X..","..XXXX..."],
+ ["X........",".X.......","..X......","...XXXXX.","...X...XX","...XXXXX.","....X....","....X....","....X...."],
+ ["....X....","...XXX...","X.XXXXX.X",".XXXXXXX.","..XXXXX..",".XXXXXXX.","X.XXXXX.X","...XXX...","....X...."],
+ ["..XXXXX..","XXXXXXXXX","X.......X","X.X.X.X.X","X.X.X.X.X","X.X.X.X.X","X.......X",".XXXXXXX.","........."],
+ ["....X....","...XXX...","..XXXXX..",".XXXXXXX.","XXXXXXXXX","X.......X",".XXXXXXX.",".........","........."],
 ];
 const FONT={A:".X.X.XXXXX.XX.X",B:"XX.X.XXX.X.XXX.",C:".XXX..X..X...XX",D:"XX.X.XX.XX.XXX.",E:"XXXX..XX.X..XXX",F:"XXXX..XX.X..X..",G:".XXX..X.XX.X.XX",H:"X.XX.XXXXX.XX.X",I:"XXX.X..X..X.XXX",J:"..X..X..XX.X.X.",K:"X.XX.XXX.X.XX.X",L:"X..X..X..X..XXX",M:"X.XXXXXXXX.XX.X",N:"XX.X.XX.XX.XX.X",O:".X.X.XX.XX.X.X.",P:"XX.X.XXX.X..X..",Q:".X.X.XX.XX.X.XX",R:"XX.X.XXX.X.XX.X",S:".XXX...X...XXX.",T:"XXX.X..X..X..X.",U:"X.XX.XX.XX.XXXX",V:"X.XX.XX.XX.X.X.",W:"X.XX.XXXXXXXX.X",X:"X.XX.X.X.X.XX.X",Y:"X.XX.X.X..X..X.",Z:"XXX..X.X.X..XXX",
  0:"XXXX.XX.XX.XXXX",1:".X.XX..X..X.XXX",2:"XX...X.X.X..XXX",3:"XX...X.X...XXX.",4:"X.XX.XXXX..X..X",5:"XXXX..XX...XXX.",6:".XXX..XXXX.XXXX",7:"XXX..X.X..X..X.",8:"XXXX.XXXXX.XXXX",9:"XXXX.XXXX..XXX.",
  ':':"....X.....X....",'!':".X..X..X.....X.",'+':"....X.XXX.X....",'-':"......XXX......",'.':".............X.",'/':"..X..X.X.X..X..",'%':"X.X..X.X.X..X.X",'^':".X.X.X.........",'v':".........X.X.X.",'=':"...XXX...XXX...",'<':"..X.X.X...X...X",'>':"X...X...X.X.X.."};
 
 const EnGhoul=0,EnBat=1,EnEye=2,EnBrute=3,EnBoss=4;
-/* the last four are weapons: level 0 means you don't have it yet */
-const UpDamage=0,UpRate=1,UpRange=2,UpMulti=3,UpPierce=4,UpSpeed=5,UpHealth=6,UpRegen=7,UpArmor=8,UpMagnet=9,WpCarrot=10,WpOnion=11,WpCorn=12,WpBeet=13,UP_COUNT=14,FIRST_WEAPON=WpCarrot;
+/* then four weapons (level 0 means you don't have it yet) and six items you can buy once */
+const UpDamage=0,UpRate=1,UpRange=2,UpMulti=3,UpPierce=4,UpSpeed=5,UpHealth=6,UpRegen=7,UpArmor=8,UpMagnet=9,UpHarvest=10,WpCarrot=11,WpOnion=12,WpCorn=13,WpBeet=14,
+ ItMasher=15,ItFryer=16,ItPeeler=17,ItSpudnik=18,ItCompost=19,ItPotLid=20,UP_COUNT=21,FIRST_WEAPON=WpCarrot,FIRST_ITEM=ItMasher;
+const IS_WEAPON=u=>u>=FIRST_WEAPON&&u<FIRST_ITEM;
 const ShPea=0,ShCarrot=1,ShCorn=2,ShBomb=3;
-const UP_NAME=["DAMAGE","RATE","RANGE","MULTI","PIERCE","SPEED","HEALTH","REGEN","ARMOR","MAGNET","CARROT","ONION","CORN","BEET"];
-const UP_DESC=["+1 DAMAGE PER PEA","SHOOT FASTER","SHOOT FARTHER","ONE MORE PEA PER SHOT","PEAS GO THROUGH ONE MORE","WALK FASTER","+3 MAX HP","HEAL OVER TIME","TAKE LESS DAMAGE","PULL SOULS FROM FARTHER","THROWS CARROTS THAT PIERCE ALL","ONION RINGS CIRCLE AROUND YOU","POPCORN BURSTS ALL AROUND","LOBS BEET BOMBS THAT BLAST"];
-const UP_COST=[6,6,4,12,9,5,5,7,8,4,10,9,9,12];
-const UP_MAX=[6,5,4,3,3,4,5,4,3,3,3,3,3,3];
+const UP_NAME=["DAMAGE","RATE","RANGE","MULTI","PIERCE","SPEED","HEALTH","REGEN","ARMOR","MAGNET","HARVEST","CARROT","ONION","CORN","BEET","MASHER","FRYER","PEELER","SPUDNIK","COMPOST","POT LID"];
+const UP_DESC=["+1 DAMAGE PER PEA","SHOOT FASTER","SHOOT FARTHER","ONE MORE PEA PER SHOT","PEAS GO THROUGH ONE MORE","WALK FASTER","+3 MAX HP","HEAL OVER TIME","TAKE LESS DAMAGE","PULL SOULS FROM FARTHER","MORE SOULS AFTER EVERY WAVE","THROWS CARROTS THAT PIERCE ALL","ONION RINGS CIRCLE AROUND YOU","POPCORN BURSTS ALL AROUND","LOBS BEET BOMBS THAT BLAST","","","","","",""];
+const UP_COST=[6,6,4,12,9,5,5,7,8,4,8,10,9,9,12,9,9,9,8,8,8];
+const UP_MAX=[6,5,4,3,3,4,5,4,3,3,5,3,3,3,3,1,1,1,1,1,1];
+/* what each item changes: an upgrade and how many levels up or down; for Health it's max health itself,
+   for Harvest the souls per wave */
+const ITEM_FX=[
+ [[UpDamage,2],[UpRate,-1]],               /* masher */
+ [[UpRate,2],[UpArmor,-1]],                /* fryer */
+ [[UpPierce,1],[UpRange,1],[UpDamage,-1]], /* peeler */
+ [[UpSpeed,2],[UpHealth,-3]],              /* spudnik */
+ [[UpHarvest,6],[UpSpeed,-1]],             /* compost */
+ [[UpArmor,2],[UpSpeed,-1],[UpRate,-1]],   /* pot lid */
+];
 
 /* ---------- sound: the Flipper's buzzer, as square waves ---------- */
 const NLL=(document.documentElement.lang||'').indexOf('nl')===0,UI=NLL?{snd:'Geluid: ',on:'aan',off:'uit',copied:'Gekopieerd',fail:'Kopiëren lukte niet'}:{snd:'Sound: ',on:'on',off:'off',copied:'Copied',fail:'Copy failed'};
@@ -258,7 +281,7 @@ let ac=null,mute=false;
 const snd=root.querySelector('.snd');
 if(snd){snd.textContent=UI.snd+UI.on;snd.addEventListener('click',()=>{mute=!mute;snd.textContent=UI.snd+(mute?UI.off:UI.on);snd.setAttribute('aria-pressed',String(!mute))})}
 function wake(){if(mute)return;try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume()}catch(_){}}
-const NOTE={a2:110,c3:130.8,g3:196,b3:246.9,c4:261.6,e4:329.6,g4:392,c5:523.3,g5:784,c6:1046.5,e6:1318.5,g6:1568,a6:1760,c7:2093,d7:2349.3};
+const NOTE={a2:110,c3:130.8,g3:196,b3:246.9,c4:261.6,e4:329.6,g4:392,c5:523.3,e5:659.3,a5:880,g5:784,c6:1046.5,e6:1318.5,g6:1568,a6:1760,c7:2093,d7:2349.3};
 /* a sequence is a list of [note, ms]; vibration as on the Flipper's motor */
 function play(seq,vib){
  if(vib){try{navigator.vibrate&&navigator.vibrate(vib)}catch(_){}}
@@ -268,7 +291,16 @@ function play(seq,vib){
 const S={
  start:()=>play([['c5',50],['g5',50]]),
  hurt:()=>play([['c3',50],['a2',50]],100),
- dash:()=>play([['e6',15],['a6',15]]),
+ move:()=>play([['c6',10]]),
+ pause:()=>play([['e5',50],['c5',50]]),
+ resume:()=>play([['c5',50],['e5',50]]),
+ reroll:()=>play([['g5',25],['c6',25],['e6',25]]),
+ weapon:()=>play([['c6',50],['e6',50],['g6',50],['c7',100]]),
+ soul:()=>play([['a6',10]]),
+ count:()=>play([['c5',25]]),
+ bossdown:()=>play([['g4',50],['c5',50],['e5',50],['g5',50],['c6',250]]),
+ hold:()=>play([['e5',25],['a5',50]]),
+ unhold:()=>play([['a5',25],['e5',50]]),
  clear:()=>play([['c6',50],['e6',50],['g6',50],['c7',100]]),
  buy:()=>play([['g6',25],['d7',25]]),
  nope:()=>play([['c4',50]]),
@@ -278,17 +310,20 @@ const S={
 };
 
 /* ---------- the game, as in spud_arena.c ---------- */
-const g={st:'title',back_to:'play',tick:0,px:0,py:0,fx:1,fy:0,hp:0,maxhp:12,inv:0,dash:0,dash_cool:0,gun_cool:0,regen_t:0,up:false,down:false,left:false,right:false,
+const g={st:'title',back_to:'play',tick:0,px:0,py:0,fx:1,fy:0,hp:0,maxhp:12,inv:0,gun_cool:0,regen_t:0,soul_snd:0,up:false,down:false,left:false,right:false,
  wave:0,wave_t:0,spawn_t:0,souls:0,harvested:0,kills:0,best_wave:0,best_kills:0,msg_t:0,shake:0,boss_wave:false,boss_out:false,new_best:false,msg:'',
- lvl:new Array(UP_COUNT).fill(0),offer:[0,0,0],sold:[false,false,false],sel:0,rerolls:0,en:[],peas:[],seeds:[],so:[],sp:[],pf:[],bm:[],wcool:[0,0,0,0]};
+ lvl:new Array(UP_COUNT).fill(0),offer:[0,0,0],sold:[false,false,false],held:[false,false,false],sel:0,rerolls:0,shop_lock:0,harvest:0,last_harvest:0,bonus:new Array(UP_COUNT).fill(0),en:[],peas:[],seeds:[],so:[],sp:[],pf:[],bm:[],wcool:[0,0,0,0]};
 const mk=(n,f)=>Array.from({length:n},f);
 function say(m){g.msg=m.slice(0,23);g.msg_t=50}
 
-const pea_damage=()=>3+g.lvl[UpDamage];
-const fire_delay=()=>16-2*g.lvl[UpRate];
-const gun_range=()=>46+12*g.lvl[UpRange];
-const walk_speed=()=>0.95+0.12*g.lvl[UpSpeed];
-const magnet=()=>12+10*g.lvl[UpMagnet];
+/* an upgrade's level with what the items add or take away; can go below zero */
+const eff=k=>g.lvl[k]+g.bonus[k];
+const at_least=(v,lo)=>v<lo?lo:v;
+const pea_damage=()=>at_least(3+eff(UpDamage),1);
+const fire_delay=()=>at_least(16-2*eff(UpRate),4);
+const gun_range=()=>at_least(46+12*eff(UpRange),24);
+const walk_speed=()=>{const v=Math.fround(0.95+0.12*eff(UpSpeed));return v<0.5?0.5:v};
+const magnet=()=>at_least(12+10*eff(UpMagnet),6);
 const up_cost=k=>idiv(UP_COST[k]*(2+g.lvl[k])*(4+g.wave),8);
 const reroll_cost=()=>2+g.rerolls+idiv(g.wave,4);
 const wave_frames=w=>{let s=18+w;if(s>36)s=36;return s*FPS};
@@ -314,8 +349,8 @@ function start_wave(){
  say(g.boss_wave?'WAVE '+g.wave+': BOSS!':'WAVE '+g.wave);
 }
 function game_reset(){
- g.wave=0;g.souls=0;g.harvested=0;g.kills=0;g.maxhp=12;g.dash=0;g.dash_cool=0;g.gun_cool=10;g.regen_t=0;g.fx=1;g.fy=0;g.shake=0;g.new_best=false;
- g.lvl.fill(0);start_wave();
+ g.wave=0;g.souls=0;g.harvested=0;g.kills=0;g.maxhp=12;g.soul_snd=0;g.gun_cool=10;g.regen_t=0;g.fx=1;g.fy=0;g.shake=0;g.new_best=false;
+ g.lvl.fill(0);g.held=[false,false,false];g.harvest=0;g.last_harvest=0;g.bonus.fill(0);start_wave();
 }
 function puff(x,y){for(const p of g.pf)if(p.t<=0){p.x=x;p.y=y;p.t=8;return}}
 function drop_soul(x,y,value){for(const s of g.so)if(!s.alive){s.alive=true;s.x=x;s.y=y;s.value=value;return}g.souls+=value;g.harvested+=value}
@@ -347,16 +382,23 @@ function fire_seed(x,y,dx,dy,speed){
  for(const s of g.seeds)if(!s.alive){s.alive=true;s.x=x;s.y=y;s.vx=dx/d*speed;s.vy=dy/d*speed;s.life=200;return}
 }
 function hurt(dmg){
- if(g.inv>0||g.dash>0)return;
- dmg-=g.lvl[UpArmor];if(dmg<1)dmg=1;
+ if(g.inv>0)return;
+ dmg-=eff(UpArmor);if(dmg<1)dmg=1;
  g.hp-=dmg;g.inv=40;g.shake=6;S.hurt();
 }
+/* is upgrade k already on another card (one that's held, or one rolled before card i)? */
+function on_other_card(i,k){for(let j=0;j<3;j++)if(j!==i&&(g.held[j]||j<i)&&g.offer[j]===k)return true;return false}
 function roll_offers(){
  for(let i=0;i<3;i++){
+  if(g.held[i]){g.sold[i]=false;continue}
   let k=0;
-  for(let t=0;t<50;t++){k=rndi(UP_COUNT);let dup=false;for(let j=0;j<i;j++)if(g.offer[j]===k)dup=true;if(!dup&&g.lvl[k]<UP_MAX[k])break}
-  let dup=false;for(let j=0;j<i;j++)if(g.offer[j]===k)dup=true;
-  g.offer[i]=k;g.sold[i]=dup||g.lvl[k]>=UP_MAX[k];
+  for(let t=0;t<50;t++){
+   /* mostly upgrades, now and then a weapon, less often an item */
+   const r=rndi(100);
+   k=r<18?FIRST_ITEM+rndi(6):r<38?FIRST_WEAPON+rndi(4):rndi(FIRST_WEAPON);
+   if(!on_other_card(i,k)&&g.lvl[k]<UP_MAX[k])break;
+  }
+  g.offer[i]=k;g.sold[i]=on_other_card(i,k)||g.lvl[k]>=UP_MAX[k];
  }
 }
 function record(){if(g.wave>g.best_wave||(g.wave===g.best_wave&&g.kills>g.best_kills)){g.best_wave=g.wave;g.best_kills=g.kills;g.new_best=true;best_save()}}
@@ -364,8 +406,12 @@ function end_wave(){
  /* the souls still on the floor are harvested too */
  for(const s of g.so)if(s.alive){g.souls+=s.value;g.harvested+=s.value}
  clear_field();
+ /* Harvest: souls for every wave you survive, and the harvest grows a little each time */
+ g.last_harvest=g.harvest;g.souls+=g.harvest;g.harvested+=g.harvest;
+ if(g.harvest>0)g.harvest+=idiv(g.harvest,10)>1?idiv(g.harvest,10):1;
  if(g.wave>=LAST_WAVE){g.st='win';g.tick=0;record();S.win();return}
- g.st='shop';g.sel=0;g.rerolls=0;roll_offers();S.clear();
+ /* keys still held from the wave can't buy or start anything */
+ g.st='shop';g.sel=0;g.rerolls=0;g.shop_lock=20;roll_offers();S.clear();
 }
 function game_over(){g.st='over';g.tick=0;record();S.over()}
 function kill_enemy(e){
@@ -386,24 +432,24 @@ function weapon_delay(base,per_level,w){const d=idiv((base-per_level*(g.lvl[w]-1
 /* the direction of the 16 rays of a blast or a popcorn burst, times 100 */
 const RAY=[[100,0],[92,38],[71,71],[38,92],[0,100],[-38,92],[-71,71],[-92,38],[-100,0],[-92,-38],[-71,-71],[-38,-92],[0,-100],[38,-92],[71,-71],[92,-38]];
 function weapons(){
- const cx=g.px+3,cy=g.py+3,bonus=g.lvl[UpDamage];
+ const cx=g.px+3,cy=g.py+3,bonus=eff(UpDamage);
  for(let w=0;w<4;w++)if(g.wcool[w]>0)g.wcool[w]--;
  /* carrots: slow, and they go through every monster on the way */
  if(g.lvl[WpCarrot]>0&&g.wcool[0]===0){
   const t=nearest(cx,cy,gun_range()+20);
   if(t){const dx=t.x+t.w/2-cx,dy=t.y+t.h/2-cy;let d=Math.sqrt(dx*dx+dy*dy);if(d<0.01)d=0.01;
-   new_shot(ShCarrot,cx-1,cy-1,dx/d*1.8,dy/d*1.8,70,4+2*g.lvl[WpCarrot]+bonus,99);g.wcool[0]=weapon_delay(66,12,WpCarrot)}
+   new_shot(ShCarrot,cx-1,cy-1,dx/d*1.8,dy/d*1.8,70,at_least(4+2*g.lvl[WpCarrot]+bonus,1),99);g.wcool[0]=weapon_delay(66,12,WpCarrot)}
  }
  /* popcorn: kernels in all directions, not far */
  if(g.lvl[WpCorn]>0&&g.wcool[2]===0&&nearest(cx,cy,34)){
   const n=4+4*g.lvl[WpCorn];let step=idiv(16,n);if(step<1)step=1;
-  for(let k=0;k<16;k+=step)new_shot(ShCorn,cx-1,cy-1,RAY[k][0]*0.022,RAY[k][1]*0.022,14,2+bonus,g.lvl[UpPierce]);
+  for(let k=0;k<16;k+=step)new_shot(ShCorn,cx-1,cy-1,RAY[k][0]*0.022,RAY[k][1]*0.022,14,at_least(2+bonus,1),at_least(eff(UpPierce),0));
   g.wcool[2]=weapon_delay(56,8,WpCorn);
  }
  /* beet bombs: lobbed onto a monster, then a blast that hurts all around */
  if(g.lvl[WpBeet]>0&&g.wcool[3]===0){
   const t=nearest(cx,cy,gun_range()+30);
-  if(t){const tx=t.x+t.w/2,ty=t.y+t.h/2,s=new_shot(ShBomb,cx-1,cy-1,(tx-cx)/20,(ty-cy)/20,20,5+3*g.lvl[WpBeet]+bonus,0);if(s){s.tx=tx;s.ty=ty}g.wcool[3]=weapon_delay(84,14,WpBeet)}
+  if(t){const tx=t.x+t.w/2,ty=t.y+t.h/2,s=new_shot(ShBomb,cx-1,cy-1,(tx-cx)/20,(ty-cy)/20,20,at_least(5+3*g.lvl[WpBeet]+bonus,1),0);if(s){s.tx=tx;s.ty=ty}g.wcool[3]=weapon_delay(84,14,WpBeet)}
  }
 }
 /* where onion ring k is now */
@@ -414,7 +460,7 @@ function onions(){
  for(const e of g.en)if(e.orb>0)e.orb--;
  for(let k=0;k<n;k++){const [ox,oy]=onion_pos(k);
   for(const e of g.en){if(!e.alive||e.orb>0)continue;
-   if(ox+3>e.x&&ox-2<e.x+e.w&&oy+3>e.y&&oy-2<e.y+e.h){e.hp-=2+n+g.lvl[UpDamage];e.hit=3;e.orb=15;if(e.hp<=0)kill_enemy(e)}}
+   if(ox+3>e.x&&ox-2<e.x+e.w&&oy+3>e.y&&oy-2<e.y+e.h){e.hp-=at_least(2+n+eff(UpDamage),1);e.hit=3;e.orb=15;if(e.hp<=0)kill_enemy(e)}}
  }
 }
 function blast(x,y,r,dmg){
@@ -428,8 +474,8 @@ function shoot(){
  for(const e of g.en){if(!e.alive)continue;const dx=e.x+e.w/2-cx,dy=e.y+e.h/2-cy,d=dx*dx+dy*dy;if(d<best){best=d;tgt=e}}
  if(!tgt)return;
  const dx=tgt.x+tgt.w/2-cx,dy=tgt.y+tgt.h/2-cy;let d=Math.sqrt(dx*dx+dy*dy);if(d<0.01)d=0.01;
- const a=Math.atan2(dy,dx),n=1+g.lvl[UpMulti];
- for(let k=0;k<n;k++){const aa=a+(k-(n-1)/2)*0.22;new_shot(ShPea,cx-1,cy-1,Math.cos(aa)*2.6,Math.sin(aa)*2.6,r/2.6+2,pea_damage(),g.lvl[UpPierce])}
+ const a=Math.atan2(dy,dx),n=1+at_least(eff(UpMulti),0);
+ for(let k=0;k<n;k++){const aa=a+(k-(n-1)/2)*0.22;new_shot(ShPea,cx-1,cy-1,Math.cos(aa)*2.6,Math.sin(aa)*2.6,r/2.6+2,pea_damage(),at_least(eff(UpPierce),0))}
  g.fx=dx/d;g.fy=dy/d;g.gun_cool=fire_delay();
 }
 function move_enemy(e){
@@ -477,22 +523,23 @@ function game_update(){
  g.tick++;
  if(g.msg_t>0)g.msg_t--;
  for(const p of g.pf)if(p.t>0)p.t--;
+ if(g.st==='shop'&&g.shop_lock>0)g.shop_lock--;
  if(g.st!=='play')return;
  if(g.shake>0)g.shake--;
- /* walking, and the dash */
+ if(g.soul_snd>0)g.soul_snd--;
+ /* walking */
  let mx=(g.right?1:0)-(g.left?1:0),my=(g.down?1:0)-(g.up?1:0);
  if(mx!==0&&my!==0){mx*=0.7071;my*=0.7071}
  let sp=walk_speed();
- if(g.dash>0){g.dash--;sp*=3.2;if(mx===0&&my===0){mx=g.fx;my=g.fy}}
- if(g.dash_cool>0)g.dash_cool--;
  g.px=clampf(g.px+mx*sp,0,SCREEN_W-7);g.py=clampf(g.py+my*sp,TOP,SCREEN_H-7);
  if(g.inv>0)g.inv--;
- if(g.lvl[UpRegen]>0&&g.hp<g.maxhp&&++g.regen_t>=(12-2*g.lvl[UpRegen])*FPS){g.regen_t=0;g.hp++}
+ if(eff(UpRegen)>0&&g.hp<g.maxhp&&++g.regen_t>=at_least(12-2*eff(UpRegen),2)*FPS){g.regen_t=0;g.hp++}
  /* the wave clock and new monsters */
  if(g.boss_wave&&!g.boss_out&&g.wave_t<wave_frames(g.wave)-2*FPS){
   const e=free_enemy();
   if(e){enemy_init(e,EnBoss,SCREEN_W/2-7,TOP);if(g.py<TOP+24)e.y=SCREEN_H-13;g.boss_out=true;say('THE PUMPKIN KING');S.boss()}
  }
+ if(!g.boss_wave&&(g.wave_t===3*FPS+1||g.wave_t===2*FPS+1||g.wave_t===FPS+1))S.count();
  if(!g.boss_wave&&--g.wave_t<=0){end_wave();return}
  if(g.boss_wave&&g.wave_t>0)g.wave_t--;
  /* in a boss wave only the boss calls in help */
@@ -541,20 +588,37 @@ function game_update(){
  for(const s of g.so){
   if(!s.alive)continue;
   const dx=g.px+2-s.x,dy=g.py+2-s.y,d=Math.sqrt(dx*dx+dy*dy);
-  if(d<4){s.alive=false;g.souls+=s.value;g.harvested+=s.value}
+  if(d<4){s.alive=false;g.souls+=s.value;g.harvested+=s.value;if(g.soul_snd===0){S.soul();g.soul_snd=6}}
   else if(d<mr){s.x+=dx/d*1.6;s.y+=dy/d*1.6}
  }
  if(g.hp<=0){g.hp=0;game_over();return}
- if(g.boss_wave&&g.boss_out&&!boss_alive){for(const e of g.en)if(e.alive)kill_enemy(e);end_wave()}
+ if(g.boss_wave&&g.boss_out&&!boss_alive){for(const e of g.en)if(e.alive)kill_enemy(e);if(g.wave<LAST_WAVE)S.bossdown();end_wave()}
 }
-function do_dash(){if(g.dash_cool>0)return;g.dash=7;g.dash_cool=50;S.dash()}
+/* the shop: three cards on top, Reroll and Next wave below; OK buys or confirms */
 function shop_key(k){
- if(k==='left')g.sel=(g.sel+2)%3;
- if(k==='right')g.sel=(g.sel+1)%3;
- if(k==='ok'){const u=g.offer[g.sel],c=up_cost(u);if(g.sold[g.sel]||g.souls<c){S.nope();return}
-  g.souls-=c;g.lvl[u]++;if(u===UpHealth)g.maxhp+=3;g.sold[g.sel]=true;S.buy()}
- if(k==='up'){const c=reroll_cost();if(g.souls<c){S.nope();return}g.souls-=c;g.rerolls++;roll_offers();S.buy()}
- if(k==='down'){g.st='play';start_wave();S.start()}
+ if(g.shop_lock>0)return;
+ const was=g.sel;
+ if(g.sel<3){if(k==='left')g.sel=(g.sel+2)%3;if(k==='right')g.sel=(g.sel+1)%3;if(k==='down')g.sel=g.sel===0?3:4}
+ else{if(k==='left'||k==='right')g.sel=g.sel===3?4:3;if(k==='up')g.sel=g.sel===3?0:2}
+ if(g.sel!==was){S.move();return}
+ if(k!=='ok')return;
+ if(g.sel<3){
+  const u=g.offer[g.sel],c=up_cost(u);
+  if(g.sold[g.sel]){S.nope();return}
+  /* not enough souls: hold the card for the next shop, or let it go again */
+  if(g.souls<c){g.held[g.sel]=!g.held[g.sel];if(g.held[g.sel])S.hold();else S.unhold();return}
+  g.souls-=c;g.lvl[u]++;if(u===UpHealth)g.maxhp+=3;if(u===UpHarvest)g.harvest+=4;
+  if(u>=FIRST_ITEM)for(const [st,am] of ITEM_FX[u-FIRST_ITEM]){
+   if(st===UpHealth){g.maxhp=at_least(g.maxhp+am,3);if(g.hp>g.maxhp)g.hp=g.maxhp}
+   else if(st===UpHarvest)g.harvest=at_least(g.harvest+am,0);
+   else g.bonus[st]+=am;
+  }
+  g.sold[g.sel]=true;g.held[g.sel]=false;
+  if(IS_WEAPON(u))S.weapon();else S.buy();
+ }else if(g.sel===3){
+  const c=reroll_cost();if(g.souls<c){S.nope();return}
+  g.souls-=c;g.rerolls++;roll_offers();S.reroll();
+ }else{g.st='play';start_wave();S.start()}
 }
 
 /* ---------- drawing: the Flipper's canvas calls, on a 128x64 buffer ---------- */
@@ -568,6 +632,8 @@ function spr(s,x,y,flip){
  for(let j=0;j<s.length;j++){const r=s[j],n=r.length;for(let i=0;i<n;i++){const ch=flip?r[n-1-i]:r[i];if(ch==='.')continue;set_color(ch==='X'?1:0);dot(x+i,y+j)}}
  set_color(1);
 }
+/* a sprite drawn in light pixels on a dark background, or as usual */
+function spr_color(s,x,y,light){set_color(light?0:1);for(let j=0;j<s.length;j++)for(let i=0;i<s[j].length;i++)if(s[j][i]==='X')dot(x+i,y+j);set_color(1)}
 /* a sprite drawn as a solid shape: the inside filled in, for a monster that was just hit */
 function spr_solid(s,x,y){for(let j=0;j<s.length;j++){const r=s[j];let a=-1,b=-1;for(let i=0;i<r.length;i++)if(r[i]!=='.'){if(a<0)a=i;b=i}if(a>=0)boxf(x+a,y+j,b-a+1,1)}}
 const text_w=(t,s)=>t.length?t.length*4*s-s:0;
@@ -584,8 +650,6 @@ function draw_hud(){
  const b=g.boss_wave?'BOSS':String(idiv(g.wave_t+FPS-1,FPS));
  text(b,74-idiv(text_w(b,1),2),1,1);
  const sl=String(g.souls),w=text_w(sl,1);text(sl,SCREEN_W-w,1,1);spr(SPR_SOUL,SCREEN_W-w-5,2,false);
- /* the dash is ready when this little bar is full */
- const dc=g.dash_cool>0?idiv((50-g.dash_cool)*9,50):9;boxf(96,3,dc,1);
  for(let x=0;x<SCREEN_W;x+=2)dot(x,8);
 }
 function enemy_sprite(e){
@@ -642,7 +706,7 @@ function draw_arena(){
   dot(p.x-r+ox,p.y);dot(p.x+r+ox,p.y);dot(p.x+ox,p.y-r);dot(p.x+ox,p.y+r);
   if(r>2){dot(p.x-r+2+ox,p.y-r+2);dot(p.x+r-2+ox,p.y+r-2);dot(p.x-r+2+ox,p.y+r-2);dot(p.x+r-2+ox,p.y-r+2)}
  }
- /* the potato blinks while it can't be hurt; a dash leaves a trail */
+ /* the potato blinks while it can't be hurt */
  if(g.inv===0||((g.tick>>1)&1)){
   const walking=g.up||g.down||g.left||g.right,s=(walking&&((g.tick>>2)&1))?SPR_POTATO2:SPR_POTATO;
   const x=Math.trunc(g.px)+ox,y=Math.trunc(g.py);
@@ -651,7 +715,6 @@ function draw_arena(){
   /* the pea gun points where it shoots */
   dot(x+3+Math.trunc(g.fx*5),y+3+Math.trunc(g.fy*5));
   dot(x+3+Math.trunc(g.fx*4),y+3+Math.trunc(g.fy*4));
-  if(g.dash>0){dot(x+3-Math.trunc(g.fx*7),y+2);dot(x+3-Math.trunc(g.fx*9),y+4);dot(x+3-Math.trunc(g.fx*11),y+3)}
  }
 }
 function draw_title(){
@@ -664,37 +727,74 @@ function draw_title(){
 }
 function box_panel(x,y,w,h){set_color(0);boxf(x,y,w,h);set_color(1);frame(x,y,w,h);frame(x+2,y+2,w-4,h-4)}
 function draw_shop(){
- text('WAVE '+g.wave+' DONE',0,1,1);
+ text(g.last_harvest>0?'W'+g.wave+' DONE  HARVEST +'+g.last_harvest:'WAVE '+g.wave+' DONE',0,1,1);
  const sl=String(g.souls),w=text_w(sl,1);text(sl,SCREEN_W-w,1,1);spr(SPR_SOUL,SCREEN_W-w-5,2,false);
  for(let x=0;x<SCREEN_W;x+=2)dot(x,8);
  for(let i=0;i<3;i++){
-  const x=1+i*43,y=11,u=g.offer[i],on=i===g.sel;
+  const x=1+i*43,y=11,u=g.offer[i],on=i===g.sel,locked=g.shop_lock>0;
   frame(x,y,40,35);
-  if(on){frame(x+1,y+1,38,33);if((g.tick>>3)&1){dot(x+19,y-2);boxf(x+18,y-3,3,1)}}
+  if(on&&!locked){frame(x+1,y+1,38,33);if((g.tick>>3)&1){dot(x+19,y-2);boxf(x+18,y-3,3,1)}}
   spr(ICONS[u],x+16,y+3,false);
+  if(g.held[i])spr(SPR_LOCK,x+3,y+3,false);
   text(UP_NAME[u],x+idiv(40-text_w(UP_NAME[u],1),2),y+14,1);
   if(g.sold[i]){const t=g.lvl[u]>=UP_MAX[u]&&!on?'MAX':'SOLD';text(t,x+idiv(40-text_w(t,1),2),y+22,1)}
   else{
-   const lv=u>=FIRST_WEAPON&&g.lvl[u]===0?'NEW':'LV'+(g.lvl[u]+1);text(lv,x+idiv(40-text_w(lv,1),2),y+21,1);
+   const lv=u>=FIRST_ITEM?'ITEM':IS_WEAPON(u)&&g.lvl[u]===0?'NEW':'LV'+(g.lvl[u]+1);text(lv,x+idiv(40-text_w(lv,1),2),y+21,1);
    const c=String(up_cost(u)),tw=text_w(c,1);
    spr(SPR_SOUL,x+idiv(40-tw-5,2),y+28,false);text(c,x+idiv(40-tw-5,2)+5,y+27,1);
    if(g.souls<up_cost(u)&&on&&((g.tick>>3)&1))hline(x+4,y+30,x+35);
   }
  }
- text_c(UP_DESC[g.offer[g.sel]],49,1);
- text('^ REROLL '+reroll_cost(),0,58,1);
- text('v NEXT WAVE',SCREEN_W-text_w('v NEXT WAVE',1),58,1);
+ if(g.sel<3&&!g.sold[g.sel]&&g.souls<up_cost(g.offer[g.sel]))text_c(g.held[g.sel]?'HELD - OK = LET GO':'TOO FEW SOULS - OK = HOLD',47,1);
+ else if(g.sel<3)text_c(card_text(g.offer[g.sel]),47,1);
+ else if(g.sel===3)text_c('ROLL THREE NEW CARDS',47,1);
+ else text_c('START WAVE '+(g.wave+1),47,1);
+ /* the two buttons; the chosen one is dark */
+ for(let i=0;i<2;i++){
+  const x=i===0?1:66,on=g.sel===3+i&&g.shop_lock===0;
+  frame(x,53,61,11);
+  if(on)boxf(x+1,54,59,9);
+  set_color(on?0:1);
+  if(i===0){
+   const b='REROLL '+reroll_cost(),tw=text_w(b,1)+5;
+   text(b,x+idiv(61-tw,2),56,1);
+   spr_color(SPR_SOUL,x+idiv(61-tw,2)+tw-3,56,on);
+  }else text('NEXT WAVE',x+idiv(61-text_w('NEXT WAVE',1),2),56,1);
+  set_color(1);
+ }
+}
+/* what a card does, as one line: an upgrade's own text, or an item's list of changes */
+function card_text(u){
+ if(u<FIRST_ITEM)return UP_DESC[u];
+ return ITEM_FX[u-FIRST_ITEM].map(([st,am])=>(am>0?'+':'-')+Math.abs(am)+' '+(st===UpHealth?'HP':UP_NAME[st])).join(' ');
+}
+/* the pause screen: how you're doing, and everything you have */
+function draw_stats(){
+ text('PAUSED  WAVE '+g.wave,0,1,1);
+ const sl=String(g.souls),w=text_w(sl,1);text(sl,SCREEN_W-w,1,1);spr(SPR_SOUL,SCREEN_W-w-5,2,false);
+ for(let x=0;x<SCREEN_W;x+=2)dot(x,8);
+ text('HP '+g.hp+'/'+g.maxhp+'  KILLS '+g.kills,0,11,1);
+ /* the weapons you bought, then the upgrades, then the items: three columns */
+ let n=0;
+ for(let k=0;k<UP_COUNT;k++){
+  const u=k<4?FIRST_WEAPON+k:(k<FIRST_WEAPON+4?k-4:k);
+  if(g.lvl[u]===0)continue;
+  text(u>=FIRST_ITEM?UP_NAME[u]:UP_NAME[u]+' '+g.lvl[u],(n%3)*43,17+idiv(n,3)*6,1);
+  n++;
+ }
+ if(n===0)text('ONLY THE PEA GUN SO FAR',0,17,1);
+ text_c('OK OR ESC = GO ON',59,1);
 }
 function draw(){
  FB.fill(0);set_color(1);
  switch(g.st){
  case 'title':draw_title();break;
  case 'shop':draw_shop();break;
+ case 'pause':draw_stats();break;
  default:
   draw_hud();draw_arena();
   if(g.msg_t>0&&((g.msg_t>>2)&1)&&g.st==='play')text_rim(g.msg,20);
-  if(g.st==='pause'){box_panel(22,19,84,28);text_c('PAUSED',24,1);text_c('OK = GO ON',32,1)}
-  else if(g.st==='over'||g.st==='win'){
+  if(g.st==='over'||g.st==='win'){
    box_panel(12,12,104,44);
    text_c(g.st==='win'?'YOU SURVIVED!':'MASHED!',17,1);
    text_c('WAVE '+g.wave+'   KILLS '+g.kills,26,1);
@@ -712,14 +812,14 @@ function handle(k,type){
  if(type==='press'){
   switch(g.st){
   case 'title':if(k==='ok'){game_reset();g.st='play';S.start()}break;
-  case 'play':if(k==='ok')do_dash();break;
-  case 'pause':if(k==='ok')g.st=g.back_to;break;
+  case 'play':if(k==='ok'){g.back_to='play';g.st='pause';S.pause()}break;
+  case 'pause':if(k==='ok'){g.st=g.back_to;S.resume()}break;
   case 'shop':if(k!=='back')shop_key(k);break;
   case 'over':case 'win':if(k==='ok'&&g.tick>20){game_reset();g.st='play';S.start()}break;
   }
  }else if(type==='short'&&k==='back'){
-  if(g.st==='play'||g.st==='shop'){g.back_to=g.st;g.st='pause'}
-  else if(g.st==='pause')g.st=g.back_to;
+  if(g.st==='play'||g.st==='shop'){g.back_to=g.st;g.st='pause';S.pause()}
+  else if(g.st==='pause'){g.st=g.back_to;S.resume()}
   else if(g.st==='over'||g.st==='win')g.st='title';
  }
 }
@@ -766,6 +866,78 @@ if(cp&&cmd)cp.addEventListener('click',()=>{cp.dataset.label=cp.dataset.label||c
  try{navigator.clipboard.writeText(cmd.textContent).then(()=>done(UI.copied),()=>done(UI.fail))}catch(_){done(UI.fail)}});
 }
 }
+
+/* Game controllers for the Flipper Zero games in the browser.
+   The build (tools/build.py) adds this script to every page with a Flipper handheld (.fz-dev), so a new
+   Flipper game gets controller support without any work. It turns the controller into the keys the games
+   already listen to, so each game handles it exactly like the keyboard:
+     D-pad or left stick  -> arrow keys (the Flipper's D-pad)
+     A, X or Start        -> Enter     (OK)
+     B, Y or Select       -> Escape    (Back)
+     L and R (shoulders, triggers) -> whatever the game asks for in data-pad-l / data-pad-r on its
+                             [data-game] element, e.g. data-pad-l="left" data-pad-r="right" for the pinball flippers (named as on the keyboard).
+   As with the keyboard, the game whose handheld is most on screen gets the input. */
+(function(){
+  if (!navigator.getGamepads) return;
+  var KEY = {up:'ArrowUp', down:'ArrowDown', left:'ArrowLeft', right:'ArrowRight', ok:'Enter', back:'Escape'};
+  var down = {}, seen = false, running = false;
+  var nl = (document.documentElement.lang || '').indexOf('nl') === 0;
+
+  function send(type, k){
+    try { document.dispatchEvent(new KeyboardEvent(type, {key: KEY[k], bubbles: true, cancelable: true})); } catch(_) {}
+  }
+  /* the extra buttons the game on screen asks for (only one game per page, so the first one does) */
+  function extra(){
+    var el = document.querySelector('[data-game][data-pad-l], [data-game][data-pad-r]');
+    return el ? {l: el.getAttribute('data-pad-l'), r: el.getAttribute('data-pad-r')} : {};
+  }
+  function state(){
+    var pads = navigator.getGamepads() || [], st = null, ex = extra();
+    for (var i = 0; i < pads.length; i++){
+      var p = pads[i]; if (!p || !p.connected) continue;
+      st = st || {up:false, down:false, left:false, right:false, ok:false, back:false};
+      var b = function(n){ var x = p.buttons[n]; return !!(x && (x.pressed || x.value > 0.4)); };
+      var ax = p.axes[0] || 0, ay = p.axes[1] || 0;
+      st.up = st.up || b(12) || ay < -0.5;
+      st.down = st.down || b(13) || ay > 0.5;
+      st.left = st.left || b(14) || ax < -0.5;
+      st.right = st.right || b(15) || ax > 0.5;
+      st.ok = st.ok || b(0) || b(2) || b(9);
+      st.back = st.back || b(1) || b(3) || b(8);
+      if (ex.l && KEY[ex.l]) st[ex.l] = st[ex.l] || b(4) || b(6);
+      if (ex.r && KEY[ex.r]) st[ex.r] = st[ex.r] || b(5) || b(7);
+    }
+    return st;
+  }
+  /* a line under the handheld once a controller is seen */
+  function hint(){
+    document.querySelectorAll('.fz-bar').forEach(function(bar){
+      if (bar.querySelector('.fz-pad-hint')) return;
+      var s = document.createElement('span');
+      s.className = 'fz-pad-hint';
+      s.textContent = nl ? '🎮 Controller: D-pad of stick, A = OK, B = terug' : '🎮 Controller: D-pad or stick, A = OK, B = Back';
+      bar.appendChild(s);
+    });
+  }
+  function poll(){
+    var st = state();
+    if (!st){
+      Object.keys(down).forEach(function(k){ if (down[k]){ down[k] = false; send('keyup', k); } });
+      running = false;
+      return;
+    }
+    if (!seen){ seen = true; hint(); }
+    Object.keys(KEY).forEach(function(k){
+      if (st[k] && !down[k]){ down[k] = true; send('keydown', k); }
+      else if (!st[k] && down[k]){ down[k] = false; send('keyup', k); }
+    });
+    requestAnimationFrame(poll);
+  }
+  function start(){ if (!running){ running = true; requestAnimationFrame(poll); } }
+  window.addEventListener('gamepadconnected', start);
+  /* a controller that was already plugged in before the page opened shows up on its first button press */
+  start();
+})();
 </script>
 </body>
 </html>
