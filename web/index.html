@@ -1,0 +1,689 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spud Arena</title>
+<meta name="description" content="Spud Arena for the Flipper Zero: a potato with a pea gun survives twenty waves of monsters and buys upgrades with their souls.">
+<style>
+:root{--bg:#0c0b12;--fg:#f3f1f8;--muted:#9a95ab;--accent:#ff8a3d;--accent-2:#ff4f8b;--line:rgba(255,255,255,.08);--line-strong:rgba(255,255,255,.16);
+  --surface:rgba(255,255,255,.035);--code-bg:#0f0d16;color-scheme:dark;
+  --f-display:system-ui,-apple-system,"Segoe UI",sans-serif;--f-body:system-ui,-apple-system,"Segoe UI",sans-serif;--f-mono:ui-monospace,"SFMono-Regular",Consolas,monospace}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--fg);font:1rem/1.6 var(--f-body);padding:1.5rem 16px 3rem;overflow-x:clip}
+.wrap{max-width:68rem;margin:0 auto}
+a{color:inherit}
+code{font-family:var(--f-mono);font-size:.92em;overflow-wrap:anywhere}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:8px}
+.btn{display:inline-flex;align-items:center;gap:.5rem;padding:.8rem 1.25rem;border-radius:999px;font-weight:600;font-size:.95rem;text-decoration:none}
+.btn.primary{background:linear-gradient(100deg,var(--accent),var(--accent-2));color:#fff}
+.fz-head h1{font-family:var(--f-display);font-weight:800;font-size:clamp(2rem,5vw,3rem);letter-spacing:-.03em;line-height:1.05;margin:0;color:var(--accent)}
+footer{margin-top:2.5rem;padding-top:1rem;border-top:1px solid var(--line);color:var(--muted);font-size:.9rem}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+/* Flipper Zero games (cavia-catch.html, lighthouse.html, pinball.html): the handheld with the playable screen */
+.fz-game{scroll-margin-top:5rem}
+.fz-head{display:flex;flex-wrap:wrap;gap:.4rem 1.5rem;align-items:end;justify-content:space-between;margin-bottom:1rem}
+.fz-head h2{font-family:var(--f-display);font-weight:800;font-size:clamp(2rem,5vw,3rem);letter-spacing:-.03em;line-height:1.05;margin:0;color:var(--accent)}
+.fz-head p{margin:0;color:var(--muted);max-width:46ch}
+.fz-dev{--shell:#2a2c3a;--shell2:#1d1f2b;background:linear-gradient(160deg,var(--shell),var(--shell2));border-radius:40px 40px 64px 40px;padding:clamp(14px,3vw,30px);
+  display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:clamp(12px,3vw,36px);align-items:center;box-shadow:0 24px 60px #0007,inset 0 2px 0 #ffffff14}
+.fz-bez{background:#111219;border-radius:16px;padding:clamp(8px,1.6vw,16px);box-shadow:inset 0 2px 8px #000a}
+.lcd{display:block;width:100%;aspect-ratio:2/1;image-rendering:pixelated;image-rendering:crisp-edges;border-radius:4px;background:#ff8a00}
+.fz-lbl{display:flex;justify-content:space-between;margin-top:8px;font:11px var(--f-mono);color:#8a8ca3}
+.fz-pad{display:grid;justify-items:center;gap:14px}
+.fz-dpad{position:relative;width:min(100%,190px);aspect-ratio:1;border-radius:50%;background:#14151e;box-shadow:inset 0 3px 10px #000b,0 1px 0 #ffffff14}
+.fz-dpad button{position:absolute;border:0;background:transparent;color:#d9dae6;width:34%;height:34%;font-size:clamp(14px,2.4vw,20px);touch-action:none;border-radius:12px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.fz-dpad button.on,.fz-dpad button:active{color:#ff8a00}
+.fz-dpad .b-up{top:2%;left:33%}.fz-dpad .b-dn{bottom:2%;left:33%}.fz-dpad .b-lf{left:2%;top:33%}.fz-dpad .b-rt{right:2%;top:33%}
+.fz-dpad .b-ok{left:31%;top:31%;width:38%;height:38%;border-radius:50%;background:#3a3d52;font:600 clamp(11px,1.8vw,14px) var(--f-mono);box-shadow:0 3px 0 #0009}
+.fz-dpad .b-ok.on{background:#ff8a00;color:#1a1208;box-shadow:0 1px 0 #0009;transform:translateY(2px)}
+.fz-bk{border:0;background:#3a3d52;color:#d9dae6;border-radius:999px;padding:10px 18px;min-height:44px;font:600 13px var(--f-mono);box-shadow:0 3px 0 #0009;touch-action:none;justify-self:end;cursor:pointer}
+.fz-bk.on{background:#ff8a00;color:#1a1208}
+@media(max-width:620px){.fz-dev{grid-template-columns:minmax(0,1fr);border-radius:32px}.fz-pad{grid-template-columns:auto auto;align-items:end;justify-content:center}}
+.fz-bar{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center;justify-content:space-between;margin-top:14px;color:var(--muted);font-size:.95rem}
+.fz-bar kbd{font:500 .8rem var(--f-mono);background:var(--code-bg);border:1px solid var(--line-strong);border-radius:6px;padding:1px 7px;color:var(--fg)}
+.fz-btn{border:1px solid var(--line-strong);background:var(--surface);color:var(--fg);border-radius:999px;padding:8px 16px;min-height:44px;font:inherit;cursor:pointer}
+.fz-info{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr));gap:2rem;padding-block:2rem 1rem}
+.fz-info h2{font-family:var(--f-display);font-weight:800;font-size:1.5rem;letter-spacing:-.02em;color:var(--accent);margin:0 0 .8rem}
+.fz-rules{list-style:none;padding:0;margin:0;display:grid;gap:10px}
+.fz-rules li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:12px;align-items:center}
+.fz-rules canvas{width:44px;height:44px;image-rendering:pixelated;background:#ff8a00;border-radius:8px}
+.fz-steps{margin:0;padding-left:1.3em;display:grid;gap:8px}
+.fz-info pre{background:var(--code-bg);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:12px 0 0;font:.85rem/1.5 var(--f-mono);overflow-x:auto}
+.fz-info .fz-btn{margin-top:8px}
+.fz-note{color:var(--muted);font-size:.9rem;margin-top:10px}
+.fz-gh{display:flex;flex-wrap:wrap;gap:.6rem;margin-top:1rem}
+/* the list of games above the handheld */
+.fz-picker{margin:0 0 1.5rem}
+.fz-picker-h{font:600 .8rem var(--f-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 .6rem}
+.fz-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,17rem),1fr));gap:.75rem}
+.fz-pick{display:grid;grid-template-rows:auto auto auto;align-content:start;gap:.15rem;min-width:0;overflow-wrap:anywhere;padding:.6rem;border:1px solid var(--line);border-radius:16px;background:var(--surface);color:inherit;text-decoration:none;transition:border-color .2s,transform .2s}
+.fz-pick img{width:100%;height:auto;aspect-ratio:2/1;object-fit:cover;border-radius:10px;image-rendering:pixelated;margin-bottom:.4rem}
+.fz-pick-name{font-weight:700}
+.fz-pick-sub{color:var(--muted);font-size:.85rem}
+a.fz-pick:hover{border-color:var(--line-strong);transform:translateY(-2px)}
+.fz-pick.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
+.fz-soon{place-content:center;text-align:center;border-style:dashed;color:var(--muted);min-height:6rem}
+.fz-soon .fz-pick-name{font-weight:500}
+.fz-anchor{position:relative;top:-5rem}
+
+/* The handheld looks like a white Flipper Zero: angled left end, dark screen frame, orange round buttons */
+.fz-dev{--shell:#f4f3ef;--shell2:#e4e2dc;background:linear-gradient(180deg,var(--shell),var(--shell2));border-radius:0;
+  --fz-clip:polygon(15.81% 3.99%,16.18% 2.77%,16.49% 1.77%,16.74% 1.00%,16.94% 0.44%,17.08% 0.11%,17.16% 0.00%,calc(100% - 34px) 0px,calc(100% - 21px) 2.6px,calc(100% - 10px) 10px,calc(100% - 2.6px) 21px,calc(100% - 0px) 34px,calc(100% - 0px) calc(100% - 34px),calc(100% - 2.6px) calc(100% - 21px),calc(100% - 10px) calc(100% - 10px),calc(100% - 21px) calc(100% - 2.6px),calc(100% - 34px) calc(100% - 0px),8.76% 100.00%,8.66% 99.92%,8.55% 99.67%,8.42% 99.25%,8.26% 98.66%,8.09% 97.91%,7.91% 96.99%,2.55% 69.90%,2.12% 67.28%,1.84% 64.57%,1.71% 61.78%,1.73% 58.91%,1.91% 55.95%,2.24% 52.91%,2.73% 49.78%,3.37% 46.57%,4.16% 43.28%,5.10% 39.90%);clip-path:var(--fz-clip);
+  padding:clamp(16px,3vw,32px) clamp(18px,3vw,36px) clamp(16px,3vw,32px) clamp(56px,17%,190px);box-shadow:none}
+.fz-shell{filter:drop-shadow(0 22px 40px #000a) drop-shadow(0 2px 0 #fff3)}
+.fz-bez{background:#3a3b3f;border-radius:14px;box-shadow:inset 0 2px 6px #000c,0 1px 0 #fff}
+.fz-lbl{color:#7c7a74}
+.fz-dpad{background:radial-gradient(circle at 40% 35%,#ff9a3c,#f07a1c 70%);box-shadow:0 4px 0 #c45f10,0 8px 18px #0003,inset 0 2px 0 #ffffff55}
+.fz-dpad button{color:#c65a0c}
+.fz-dpad button.on,.fz-dpad button:active{color:#fff}
+.fz-dpad .b-ok{background:radial-gradient(circle at 40% 35%,#ffa552,#f58424);color:#8a3d06;box-shadow:0 3px 0 #c45f10}
+.fz-dpad .b-ok.on{background:#d96812;color:#fff;box-shadow:0 1px 0 #a84e0c}
+.fz-bk{background:radial-gradient(circle at 40% 35%,#ff9a3c,#f07a1c);color:#fff;box-shadow:0 3px 0 #c45f10}
+.fz-bk.on{background:#d96812;color:#fff}
+@media(max-width:620px){
+  .fz-dev{clip-path:polygon(0 6%,8% 0,92% 0,100% 6%,100% 100%,0 100%);padding:28px 16px 18px;border-radius:0 0 28px 28px}
+  .fz-dpad{width:min(52vw,190px)}
+}
+.fz-pick img[src^="flipper-front"]{background:var(--code-bg);object-fit:contain}
+
+/* Pinball: the same handheld turned a quarter turn, screen on top, as you hold the real Flipper for this game.
+   .fz-turn keeps room for the upright shape (pinball.js makes it as wide as the handheld is high), the handheld
+   inside is laid out lying down and then turned. Its sizes follow its own length, not the width of the page. */
+.fz-turnwrap{display:grid;grid-template-columns:auto minmax(0,1fr);gap:1.5rem 3rem;align-items:start}
+.fz-turncol{display:grid;justify-items:center;max-width:100%}
+.fz-turncol .fz-bar{max-width:24rem;justify-content:center;text-align:center}
+.fz-turnwrap .fz-info{grid-template-columns:minmax(0,1fr);padding-block:0}
+.fz-turn{--len:clamp(560px,108vh,980px);position:relative;width:calc(var(--len)*.4);height:var(--len);filter:drop-shadow(0 22px 40px #000a)}
+.fz-turn .fz-shell{position:absolute;left:50%;top:50%;width:var(--len);transform:translate(-50%,-50%) rotate(90deg);filter:none}
+.fz-turn .fz-dev{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:3%;clip-path:var(--fz-clip);padding:3.2% 3.6% 3.2% 17%;border-radius:0}
+.fz-turn .fz-bez{padding:4%}
+.fz-turn .fz-pad{grid-template-columns:none;align-items:normal;justify-content:normal}
+.fz-turn .fz-dpad{width:min(100%,190px)}
+.fz-rules.fz-plain{list-style:disc;padding-left:1.2em}
+.fz-rules.fz-plain li{display:list-item}
+/* touch screens and narrow windows: the whole handheld fits on the screen, the keys included */
+@media(hover:none),(max-width:760px){.fz-turn{--len:clamp(460px,calc(100vh - 6.5rem),860px)}}
+@media(max-width:760px){.fz-turnwrap{grid-template-columns:minmax(0,1fr)}.fz-turnwrap .fz-info{padding-block:1rem 0}}
+
+/* download steps and the fold-out with the ufbt commands */
+.fz-dl{margin:.4rem 0 .8rem}
+.fz-dl .btn code{font:inherit;font-family:var(--f-mono);font-size:.85em;background:none;padding:0;color:inherit}
+.fz-build{margin:1rem 0 .6rem;border:1px solid var(--line);border-radius:12px;padding:.5rem .8rem}
+.fz-build summary{cursor:pointer;font-weight:600}
+.fz-build[open] summary{margin-bottom:.6rem}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="fz-head"><h1>Spud Arena</h1><p>A Harvest of Horror, now on the Flipper Zero. You are a potato with a pea gun: survive twenty waves of monsters, harvest their souls and spend them on upgrades between the waves. The Flipper version of my SNES game <a href="https://davyschroeder.nl/spud-arena.html">Spud Arena</a>.</p></header>
+  <section class="page-body fz-game" id="play" data-game="spud-arena-flipper">
+    <div class="fz-shell">
+    <div class="fz-dev">
+      <div>
+        <div class="fz-bez"><canvas class="lcd" width="128" height="64" aria-label="Game screen, 128 by 64 pixels"></canvas></div>
+        <div class="fz-lbl"><span>128×64 · 1-bit</span><span>Invict Game Studio</span></div>
+      </div>
+      <div class="fz-pad">
+        <div class="fz-dpad">
+          <button type="button" class="b-up" data-k="up" aria-label="Up">▲</button>
+          <button type="button" class="b-lf" data-k="left" aria-label="Left">◀</button>
+          <button type="button" class="b-ok" data-k="ok" aria-label="OK">OK</button>
+          <button type="button" class="b-rt" data-k="right" aria-label="Right">▶</button>
+          <button type="button" class="b-dn" data-k="down" aria-label="Down">▼</button>
+        </div>
+        <button type="button" class="fz-bk" data-k="back" aria-label="Back">↩ Back</button>
+      </div>
+    </div>
+    </div>
+    <div class="fz-bar">
+      <span><kbd>←</kbd> <kbd>↑</kbd> <kbd>↓</kbd> <kbd>→</kbd> walk · <kbd>OK</kbd> / <kbd>Space</kbd> dash · <kbd>Esc</kbd> pause</span>
+      <button type="button" class="fz-btn snd" aria-pressed="true">Sound: on</button>
+    </div>
+
+    <div class="fz-info">
+      <div>
+        <h2>How to play</h2>
+        <ul class="fz-rules">
+          <li><canvas width="16" height="16" data-s="potato"></canvas><span>Walk with the D-pad. Your pea gun aims at the nearest monster and fires by itself. OK is a dash: a quick dart during which nothing can hurt you.</span></li>
+          <li><canvas width="16" height="16" data-s="ghoul"></canvas><span>A blinking cross shows where a monster comes up. Ghouls walk at you, bats flutter, eyes spit seeds from a distance and brutes push through everything.</span></li>
+          <li><canvas width="16" height="16" data-s="soul"></canvas><span>Monsters drop souls. After each wave the shop opens: Left and Right choose, OK buys, Up rolls new upgrades, Down starts the next wave.</span></li>
+          <li><canvas width="16" height="16" data-s="boss"></canvas><span>Waves 10 and 20 belong to the Pumpkin King. Beat him twice and you've survived the harvest.</span></li>
+        </ul>
+        <p class="fz-note">Ten upgrades: damage, fire rate, range, more peas, piercing peas, speed, health, regeneration, armour and a soul magnet. You start every wave with full health.</p>
+      </div>
+      <div>
+        <h2>On your real Flipper</h2>
+        <ol class="fz-steps">
+          <li>Download the ready-made game:</li>
+        </ol>
+        <p class="fz-dl"><a class="btn primary" href="https://github.com/davyschroeder/fz_spudarena/releases/latest/download/spud_arena.fap" download><span>Download</span> <code>spud_arena.fap</code></a></p>
+        <ol class="fz-steps" start="2">
+          <li>Open <a href="https://flipper.net/downloads" target="_blank" rel="noopener">qFlipper ↗</a> and connect your Flipper with USB.</li>
+          <li>Open the file manager and drag the file to <b>SD Card → apps → Games</b>.</li>
+          <li>Start it on your Flipper with <b>Apps → Games</b>.</li>
+        </ol>
+        <p class="fz-note">Built for the newest official firmware. Does your Flipper say the API doesn’t match? Update it in qFlipper first.</p>
+        <details class="fz-build">
+        <summary>Or build it yourself with ufbt</summary>
+        <ol class="fz-steps">
+          <li>Put <code>application.fam</code>, <code>spud_arena.c</code> and <code>spud_arena.png</code> together in a folder <code>spud_arena</code>.</li>
+          <li>Install ufbt and connect your Flipper with USB.</li>
+          <li>Build and start the game in that folder:</li>
+        </ol>
+<pre class="cmd">pip install --upgrade ufbt
+cd spud_arena
+ufbt launch</pre>
+        <button type="button" class="fz-btn cp">Copy commands</button>
+        </details>
+        <p class="fz-note">After that the game is also listed under Apps → Games. Back leaves it from the title screen, and holding Back always closes it.</p>
+        <div class="fz-gh"><a class="btn primary" href="https://github.com/davyschroeder/fz_spudarena" target="_blank" rel="noopener">View on GitHub ↗</a></div>
+      </div>
+    </div>
+  </section>
+
+  <footer>Invict Game Studio · <a href="https://davyschroeder.nl/flipper.html">davyschroeder.nl</a> · <a href="https://github.com/davyschroeder/fz_spudarena">GitHub</a></footer>
+</div>
+<script>
+/* Spud Arena for the Flipper Zero (128x64, 1-bit), playable in the browser.
+   A potato with a pea gun survives twenty waves of monsters, harvests their souls and buys upgrades between the waves.
+   The Flipper version (C) lives in github.com/davyschroeder/fz_spudarena: same rules, same sprites, same numbers.
+   This file follows spud_arena.c function by function, so a change in one belongs in the other too. */
+{
+const root=document.querySelector('[data-game="spud-arena-flipper"]');
+if(root){
+const SCREEN_W=128,SCREEN_H=64,TOP=10,FPS=30,LAST_WAVE=20;
+const MAX_ENEMIES=22,MAX_PEAS=24,MAX_SEEDS=16,MAX_SOULS=40,MAX_SPAWNS=8,MAX_PUFFS=8;
+const cv=root.querySelector('canvas.lcd'),cx2=cv.getContext('2d'),img=cx2.createImageData(SCREEN_W,SCREEN_H);
+const FB=new Uint8Array(SCREEN_W*SCREEN_H);
+const ON=[28,18,8],OFF=[255,138,0];
+const idiv=(a,b)=>Math.trunc(a/b);
+/* rand() as in C: a whole number from 0 to 2^31-1 (a test can swap in its own) */
+let rand=()=>Math.floor(Math.random()*2147483648);
+const rndf=(a,b)=>a+(rand()%1000)/1000*(b-a);
+const rndi=n=>n>0?rand()%n:0;
+const clampf=(v,a,b)=>v<a?a:(v>b?b:v);
+
+/* ---------- sprites: X is a dark pixel, o a light pixel, . is left alone ---------- */
+const SPR_POTATO=["..XXX..",".XXXXX.","XoXXoXX","XXXXXXX","XXoooXX",".XXXXX.","..X.X.."];
+const SPR_POTATO2=["..XXX..",".XXXXX.","XoXXoXX","XXXXXXX","XXoooXX",".XXXXX.",".X...X."];
+const SPR_GHOUL=["..XXX..",".X...X.","X.X.X.X","X.....X","X.XXX.X","X.....X","X.X.X.X"];
+const SPR_GHOUL2=["..XXX..",".X...X.","X.X.X.X","X.....X","X.XXX.X","X.....X",".X.X.X."];
+const SPR_BAT=["X.....X","XX...XX","XXXXXXX","..XoX..","..X.X.."];
+const SPR_BAT2=["...X...","..XoX..","XXXXXXX","XX...XX","X.....X"];
+const SPR_EYE=[".XXXXX.","X.....X","X.XXX.X","X.XoX.X","X.XXX.X","X.....X",".XXXXX."];
+const SPR_EYE2=[".XXXXX.","X.....X","X.....X","X.XXX.X","X.....X","X.....X",".XXXXX."];
+const SPR_BRUTE=[".XXXXXXX.","XX.....XX","X.XX.XX.X","X.XX.XX.X","X.......X","X.X.X.X.X","X..X.X..X","XX.....XX",".XXXXXXX."];
+const SPR_BOSS=["......XX.......",".......X.......","..XXXXXXXXXXX..",".XX...X.X...XX.","XX.XX.....XX.XX","X..XXX...XXX..X","X.............X","X......X......X","X.X.........X.X","X.XX.X.X.X.XX.X","X..XXXXXXXXX..X",".XX.........XX.","..XXXXXXXXXXX.."];
+const SPR_SEED=["XXX","X.X","XXX"];
+const SPR_SOUL=[".X.","XX.","XXX",".X."];
+const SPR_MARK=["X...X",".X.X.","..X..",".X.X.","X...X"];
+const SPR_HEART=[".X.X.","XXXXX","XXXXX",".XXX.","..X.."];
+const ICONS=[
+ ["....X....","...XXX...","..XXXXX..","...XXX...","X..XXX..X",".X.XXX.X.","...XXX...","...XXX...","....X...."],
+ ["X...X....",".X...X...","..X...X..","...X...X.","....X...X","...X...X.","..X...X..",".X...X...","X...X...."],
+ ["...XXX...",".XX...XX.",".X.....X.","X...X...X","X..XXX..X","X...X...X",".X.....X.",".XX...XX.","...XXX..."],
+ [".........","XX.......","XX....XX.","......XX.","XX.......","XX....XX.","......XX.","XX.......","XX......."],
+ ["....X....","....XX...","....XXX..","XXXXXXXX.","XXXXXXXXX","XXXXXXXX.","....XXX..","....XX...","....X...."],
+ ["....XXX..","...XXX...","..XXX....",".XXXXXX..","....XXX..","...XXX...","..XX.....",".XX......","X........"],
+ [".XX...XX.","XXXX.XXXX","XXXXXXXXX","XXXXXXXXX","XXXXXXXXX",".XXXXXXX.","..XXXXX..","...XXX...","....X...."],
+ [".XX...XX.","X..X.X..X","X...X...X","X..XXX..X","X.XXXXX.X",".X.XXX.X.","..X.X.X..","...X.X...","....X...."],
+ ["XXXXXXXXX","X.......X","X.XXXXX.X","X.XXXXX.X","X.XXXXX.X",".X.XXX.X.",".X.XXX.X.","..X...X..","...XXX..."],
+ ["XXX...XXX","XXX...XXX","X.X...X.X","X.X...X.X","X.X...X.X","X..X.X..X",".X..X..X.","..X...X..","...XXX..."],
+];
+const FONT={A:".X.X.XXXXX.XX.X",B:"XX.X.XXX.X.XXX.",C:".XXX..X..X...XX",D:"XX.X.XX.XX.XXX.",E:"XXXX..XX.X..XXX",F:"XXXX..XX.X..X..",G:".XXX..X.XX.X.XX",H:"X.XX.XXXXX.XX.X",I:"XXX.X..X..X.XXX",J:"..X..X..XX.X.X.",K:"X.XX.XXX.X.XX.X",L:"X..X..X..X..XXX",M:"X.XXXXXXXX.XX.X",N:"XX.X.XX.XX.XX.X",O:".X.X.XX.XX.X.X.",P:"XX.X.XXX.X..X..",Q:".X.X.XX.XX.X.XX",R:"XX.X.XXX.X.XX.X",S:".XXX...X...XXX.",T:"XXX.X..X..X..X.",U:"X.XX.XX.XX.XXXX",V:"X.XX.XX.XX.X.X.",W:"X.XX.XXXXXXXX.X",X:"X.XX.X.X.X.XX.X",Y:"X.XX.X.X..X..X.",Z:"XXX..X.X.X..XXX",
+ 0:"XXXX.XX.XX.XXXX",1:".X.XX..X..X.XXX",2:"XX...X.X.X..XXX",3:"XX...X.X...XXX.",4:"X.XX.XXXX..X..X",5:"XXXX..XX...XXX.",6:".XXX..XXXX.XXXX",7:"XXX..X.X..X..X.",8:"XXXX.XXXXX.XXXX",9:"XXXX.XXXX..XXX.",
+ ':':"....X.....X....",'!':".X..X..X.....X.",'+':"....X.XXX.X....",'-':"......XXX......",'.':".............X.",'/':"..X..X.X.X..X..",'%':"X.X..X.X.X..X.X",'^':".X.X.X.........",'v':".........X.X.X.",'=':"...XXX...XXX...",'<':"..X.X.X...X...X",'>':"X...X...X.X.X.."};
+
+const EnGhoul=0,EnBat=1,EnEye=2,EnBrute=3,EnBoss=4;
+const UpDamage=0,UpRate=1,UpRange=2,UpMulti=3,UpPierce=4,UpSpeed=5,UpHealth=6,UpRegen=7,UpArmor=8,UpMagnet=9,UP_COUNT=10;
+const UP_NAME=["DAMAGE","RATE","RANGE","MULTI","PIERCE","SPEED","HEALTH","REGEN","ARMOR","MAGNET"];
+const UP_DESC=["+1 DAMAGE PER PEA","SHOOT FASTER","SHOOT FARTHER","ONE MORE PEA PER SHOT","PEAS GO THROUGH ONE MORE","WALK FASTER","+3 MAX HP","HEAL OVER TIME","TAKE LESS DAMAGE","PULL SOULS FROM FARTHER"];
+const UP_COST=[6,6,4,12,9,5,5,7,8,4];
+const UP_MAX=[6,5,4,3,3,4,5,4,3,3];
+
+/* ---------- sound: the Flipper's buzzer, as square waves ---------- */
+const NLL=(document.documentElement.lang||'').indexOf('nl')===0,UI=NLL?{snd:'Geluid: ',on:'aan',off:'uit',copied:'Gekopieerd',fail:'Kopiëren lukte niet'}:{snd:'Sound: ',on:'on',off:'off',copied:'Copied',fail:'Copy failed'};
+let ac=null,mute=false;
+const snd=root.querySelector('.snd');
+if(snd){snd.textContent=UI.snd+UI.on;snd.addEventListener('click',()=>{mute=!mute;snd.textContent=UI.snd+(mute?UI.off:UI.on);snd.setAttribute('aria-pressed',String(!mute))})}
+function wake(){if(mute)return;try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume()}catch(_){}}
+const NOTE={a2:110,c3:130.8,g3:196,b3:246.9,c4:261.6,e4:329.6,g4:392,c5:523.3,g5:784,c6:1046.5,e6:1318.5,g6:1568,a6:1760,c7:2093,d7:2349.3};
+/* a sequence is a list of [note, ms]; vibration as on the Flipper's motor */
+function play(seq,vib){
+ if(vib){try{navigator.vibrate&&navigator.vibrate(vib)}catch(_){}}
+ if(mute||!ac)return;
+ try{let t=ac.currentTime;for(const [n,ms] of seq){const o=ac.createOscillator(),g=ac.createGain();o.type='square';o.frequency.value=NOTE[n];g.gain.value=.03;o.connect(g).connect(ac.destination);o.start(t);o.stop(t+ms/1000);t+=ms/1000}}catch(_){}
+}
+const S={
+ start:()=>play([['c5',50],['g5',50]]),
+ hurt:()=>play([['c3',50],['a2',50]],100),
+ dash:()=>play([['e6',15],['a6',15]]),
+ clear:()=>play([['c6',50],['e6',50],['g6',50],['c7',100]]),
+ buy:()=>play([['g6',25],['d7',25]]),
+ nope:()=>play([['c4',50]]),
+ boss:()=>play([['c4',100],['b3',100],['c4',100],['g3',250]]),
+ over:()=>play([['g4',100],['e4',100],['c4',250]]),
+ win:()=>play([['c6',100],['g6',100],['e6',100],['c7',250]]),
+};
+
+/* ---------- the game, as in spud_arena.c ---------- */
+const g={st:'title',back_to:'play',tick:0,px:0,py:0,fx:1,fy:0,hp:0,maxhp:12,inv:0,dash:0,dash_cool:0,gun_cool:0,regen_t:0,up:false,down:false,left:false,right:false,
+ wave:0,wave_t:0,spawn_t:0,souls:0,harvested:0,kills:0,best_wave:0,best_kills:0,msg_t:0,shake:0,boss_wave:false,boss_out:false,new_best:false,msg:'',
+ lvl:new Array(UP_COUNT).fill(0),offer:[0,0,0],sold:[false,false,false],sel:0,rerolls:0,en:[],peas:[],seeds:[],so:[],sp:[],pf:[]};
+const mk=(n,f)=>Array.from({length:n},f);
+function say(m){g.msg=m.slice(0,23);g.msg_t=50}
+
+const pea_damage=()=>3+g.lvl[UpDamage];
+const fire_delay=()=>16-2*g.lvl[UpRate];
+const gun_range=()=>46+12*g.lvl[UpRange];
+const walk_speed=()=>0.95+0.12*g.lvl[UpSpeed];
+const magnet=()=>12+10*g.lvl[UpMagnet];
+const up_cost=k=>idiv(UP_COST[k]*(2+g.lvl[k])*(4+g.wave),8);
+const reroll_cost=()=>2+g.rerolls+idiv(g.wave,4);
+const wave_frames=w=>{let s=18+w;if(s>36)s=36;return s*FPS};
+
+function best_load(){try{const v=JSON.parse(localStorage.getItem('spudArenaFlipperBest')||'[0,0]');g.best_wave=v[0]|0;g.best_kills=v[1]|0}catch(_){g.best_wave=g.best_kills=0}}
+function best_save(){try{localStorage.setItem('spudArenaFlipperBest',JSON.stringify([g.best_wave,g.best_kills]))}catch(_){}}
+
+function clear_field(){
+ g.en=mk(MAX_ENEMIES,()=>({x:0,y:0,vx:0,vy:0,hp:0,maxhp:0,cool:0,hit:0,w:0,h:0,kind:0,alive:false}));
+ g.peas=mk(MAX_PEAS,()=>({x:0,y:0,vx:0,vy:0,life:0,pierce:0,last:0,alive:false}));
+ g.seeds=mk(MAX_SEEDS,()=>({x:0,y:0,vx:0,vy:0,life:0,pierce:0,last:0,alive:false}));
+ g.so=mk(MAX_SOULS,()=>({x:0,y:0,value:0,alive:false}));
+ g.sp=mk(MAX_SPAWNS,()=>({x:0,y:0,t:0,kind:0,alive:false}));
+ g.pf=mk(MAX_PUFFS,()=>({x:0,y:0,t:0}));
+}
+function start_wave(){
+ clear_field();
+ g.wave++;g.wave_t=wave_frames(g.wave);g.spawn_t=20;
+ g.boss_wave=(g.wave===10||g.wave===LAST_WAVE);g.boss_out=false;
+ g.hp=g.maxhp;g.inv=30;g.px=60;g.py=34;
+ say(g.boss_wave?'WAVE '+g.wave+': BOSS!':'WAVE '+g.wave);
+}
+function game_reset(){
+ g.wave=0;g.souls=0;g.harvested=0;g.kills=0;g.maxhp=12;g.dash=0;g.dash_cool=0;g.gun_cool=10;g.regen_t=0;g.fx=1;g.fy=0;g.shake=0;g.new_best=false;
+ g.lvl.fill(0);start_wave();
+}
+function puff(x,y){for(const p of g.pf)if(p.t<=0){p.x=x;p.y=y;p.t=8;return}}
+function drop_soul(x,y,value){for(const s of g.so)if(!s.alive){s.alive=true;s.x=x;s.y=y;s.value=value;return}g.souls+=value;g.harvested+=value}
+function enemy_init(e,k,x,y){
+ const base_hp=[4,3,6,14,150];
+ Object.assign(e,{x,y,vx:0,vy:0,hp:0,maxhp:0,cool:0,hit:0,w:0,h:0,kind:k,alive:true});
+ /* monsters get tougher every wave, and faster toward the end */
+ const w1=g.wave-1;let scale=1+0.1*w1+0.015*w1*w1;
+ if(k===EnBoss)scale=g.wave>=LAST_WAVE?2.8:1;
+ e.maxhp=e.hp=Math.trunc(base_hp[k]*scale+0.5);
+ e.cool=60+rndi(60);
+ e.w=k===EnBrute?9:k===EnBoss?15:7;
+ e.h=k===EnBat?5:k===EnBrute?9:k===EnBoss?13:7;
+}
+function free_enemy(){for(const e of g.en)if(!e.alive)return e;return null}
+function pick_kind(){const w=g.wave,r=rndi(100);if(w>=9&&r<12)return EnBrute;if(w>=5&&r<30)return EnEye;if(w>=3&&r<55)return EnBat;return EnGhoul}
+/* a blinking cross shows where a monster is about to come up, never right on top of you */
+function add_spawn(k){
+ for(const s of g.sp)if(!s.alive){
+  for(let t=0;t<30;t++){
+   const x=2+rndi(SCREEN_W-16),y=TOP+2+rndi(SCREEN_H-TOP-14),dx=x-g.px,dy=y-g.py;
+   if(dx*dx+dy*dy>30*30){s.alive=true;s.x=x;s.y=y;s.t=36;s.kind=k;return}
+  }
+  return;
+ }
+}
+function fire_seed(x,y,dx,dy,speed){
+ const d=Math.sqrt(dx*dx+dy*dy);if(d<0.01)return;
+ for(const s of g.seeds)if(!s.alive){s.alive=true;s.x=x;s.y=y;s.vx=dx/d*speed;s.vy=dy/d*speed;s.life=200;return}
+}
+function hurt(dmg){
+ if(g.inv>0||g.dash>0)return;
+ dmg-=g.lvl[UpArmor];if(dmg<1)dmg=1;
+ g.hp-=dmg;g.inv=40;g.shake=6;S.hurt();
+}
+function roll_offers(){
+ for(let i=0;i<3;i++){
+  let k=0;
+  for(let t=0;t<50;t++){k=rndi(UP_COUNT);let dup=false;for(let j=0;j<i;j++)if(g.offer[j]===k)dup=true;if(!dup&&g.lvl[k]<UP_MAX[k])break}
+  let dup=false;for(let j=0;j<i;j++)if(g.offer[j]===k)dup=true;
+  g.offer[i]=k;g.sold[i]=dup||g.lvl[k]>=UP_MAX[k];
+ }
+}
+function record(){if(g.wave>g.best_wave||(g.wave===g.best_wave&&g.kills>g.best_kills)){g.best_wave=g.wave;g.best_kills=g.kills;g.new_best=true;best_save()}}
+function end_wave(){
+ /* the souls still on the floor are harvested too */
+ for(const s of g.so)if(s.alive){g.souls+=s.value;g.harvested+=s.value}
+ clear_field();
+ if(g.wave>=LAST_WAVE){g.st='win';g.tick=0;record();S.win();return}
+ g.st='shop';g.sel=0;g.rerolls=0;roll_offers();S.clear();
+}
+function game_over(){g.st='over';g.tick=0;record();S.over()}
+function kill_enemy(e){
+ const worth=[1,1,2,3,30];
+ e.alive=false;g.kills++;
+ puff(Math.trunc(e.x+idiv(e.w,2)),Math.trunc(e.y+idiv(e.h,2)));
+ if(e.kind===EnBoss){for(let i=0;i<10;i++)drop_soul(e.x+rndf(0,14),e.y+rndf(0,12),3)}
+ else drop_soul(e.x+idiv(e.w,2)-1,e.y+idiv(e.h,2)-1,worth[e.kind]);
+}
+/* the pea gun aims at the nearest monster in range and fires by itself */
+function shoot(){
+ if(g.gun_cool>0){g.gun_cool--;return}
+ const cx=g.px+3,cy=g.py+3,r=gun_range();let best=r*r,tgt=null;
+ for(const e of g.en){if(!e.alive)continue;const dx=e.x+e.w/2-cx,dy=e.y+e.h/2-cy,d=dx*dx+dy*dy;if(d<best){best=d;tgt=e}}
+ if(!tgt)return;
+ const dx=tgt.x+tgt.w/2-cx,dy=tgt.y+tgt.h/2-cy;let d=Math.sqrt(dx*dx+dy*dy);if(d<0.01)d=0.01;
+ const a=Math.atan2(dy,dx),n=1+g.lvl[UpMulti];
+ for(let k=0;k<n;k++){
+  const aa=a+(k-(n-1)/2)*0.22;
+  for(const s of g.peas)if(!s.alive){s.alive=true;s.x=cx-1;s.y=cy-1;s.vx=Math.cos(aa)*2.6;s.vy=Math.sin(aa)*2.6;s.life=r/2.6+2;s.pierce=g.lvl[UpPierce];s.last=-1;break}
+ }
+ g.fx=dx/d;g.fy=dy/d;g.gun_cool=fire_delay();
+}
+function move_enemy(e){
+ const cx=e.x+e.w/2,cy=e.y+e.h/2,dx=g.px+3-cx,dy=g.py+3-cy;let d=Math.sqrt(dx*dx+dy*dy);if(d<0.01)d=0.01;
+ const ux=dx/d,uy=dy/d;
+ switch(e.kind){
+ case EnGhoul:e.x+=ux*0.36;e.y+=uy*0.36;break;
+ case EnBat:{const wob=Math.sin((g.tick+Math.trunc(e.x*7))*0.2);e.x+=ux*0.58-uy*wob*0.5;e.y+=uy*0.58+ux*wob*0.5;break}
+ case EnEye:
+  /* keeps its distance and spits seeds */
+  if(d>38){e.x+=ux*0.3;e.y+=uy*0.3}else if(d<28){e.x-=ux*0.25;e.y-=uy*0.25}
+  if(--e.cool<=0){fire_seed(cx-1,cy-1,dx,dy,0.9);e.cool=120}
+  break;
+ case EnBrute:e.x+=ux*0.26;e.y+=uy*0.26;break;
+ case EnBoss:
+  e.x+=ux*0.22;e.y+=uy*0.22;
+  if(--e.cool<=0){
+   /* a ring of seeds, and now and then a few ghouls */
+   const ring=g.wave>=LAST_WAVE?10:6;
+   for(let k=0;k<ring;k++){const a=k*6.2832/ring+g.tick*0.05;fire_seed(cx-1,cy-1,Math.cos(a),Math.sin(a),0.8)}
+   if(rndi(2)===0){add_spawn(EnGhoul);add_spawn(EnGhoul)}
+   e.cool=g.wave>=LAST_WAVE?80:110;
+  }
+  break;
+ }
+ e.x=clampf(e.x,0,SCREEN_W-e.w);e.y=clampf(e.y,TOP,SCREEN_H-e.h);
+ if(e.hit>0)e.hit--;
+ /* touching the potato hurts */
+ if(g.px+1<e.x+e.w&&g.px+6>e.x&&g.py+1<e.y+e.h&&g.py+6>e.y){
+  const dmg=(e.kind===EnBoss||e.kind===EnBrute)?2:1+(g.wave>=13?1:0);
+  hurt(dmg);
+ }
+}
+/* monsters push each other apart a little, so they don't melt into one */
+function separate(){
+ for(let i=0;i<MAX_ENEMIES;i++){const a=g.en[i];if(!a.alive)continue;
+  for(let j=i+1;j<MAX_ENEMIES;j++){const b=g.en[j];if(!b.alive)continue;
+   const dx=(b.x+b.w/2)-(a.x+a.w/2),dy=(b.y+b.h/2)-(a.y+a.h/2),minx=(a.w+b.w)/2,miny=(a.h+b.h)/2;
+   if(Math.abs(dx)<minx&&Math.abs(dy)<miny){const push=0.25,sx=dx>=0?push:-push,sy=dy>=0?push:-push;
+    if(a.kind!==EnBoss){a.x-=sx;a.y-=sy}if(b.kind!==EnBoss){b.x+=sx;b.y+=sy}}
+  }
+ }
+}
+function game_update(){
+ g.tick++;
+ if(g.msg_t>0)g.msg_t--;
+ for(const p of g.pf)if(p.t>0)p.t--;
+ if(g.st!=='play')return;
+ if(g.shake>0)g.shake--;
+ /* walking, and the dash */
+ let mx=(g.right?1:0)-(g.left?1:0),my=(g.down?1:0)-(g.up?1:0);
+ if(mx!==0&&my!==0){mx*=0.7071;my*=0.7071}
+ let sp=walk_speed();
+ if(g.dash>0){g.dash--;sp*=3.2;if(mx===0&&my===0){mx=g.fx;my=g.fy}}
+ if(g.dash_cool>0)g.dash_cool--;
+ g.px=clampf(g.px+mx*sp,0,SCREEN_W-7);g.py=clampf(g.py+my*sp,TOP,SCREEN_H-7);
+ if(g.inv>0)g.inv--;
+ if(g.lvl[UpRegen]>0&&g.hp<g.maxhp&&++g.regen_t>=(12-2*g.lvl[UpRegen])*FPS){g.regen_t=0;g.hp++}
+ /* the wave clock and new monsters */
+ if(g.boss_wave&&!g.boss_out&&g.wave_t<wave_frames(g.wave)-2*FPS){
+  const e=free_enemy();
+  if(e){enemy_init(e,EnBoss,SCREEN_W/2-7,TOP);if(g.py<TOP+24)e.y=SCREEN_H-13;g.boss_out=true;say('THE PUMPKIN KING');S.boss()}
+ }
+ if(!g.boss_wave&&--g.wave_t<=0){end_wave();return}
+ if(g.boss_wave&&g.wave_t>0)g.wave_t--;
+ /* in a boss wave only the boss calls in help */
+ if(!g.boss_wave&&--g.spawn_t<=0){
+  let every=54-idiv(g.wave*3,2);if(every<22)every=22;
+  g.spawn_t=every;
+  const group=1+idiv(g.wave,6);
+  for(let k=0;k<group;k++)add_spawn(pick_kind());
+ }
+ for(const s of g.sp){if(!s.alive)continue;if(--s.t<=0){s.alive=false;const e=free_enemy();if(e)enemy_init(e,s.kind,s.x,s.y)}}
+ shoot();
+ /* peas */
+ for(const s of g.peas){
+  if(!s.alive)continue;
+  s.x+=s.vx;s.y+=s.vy;s.life-=1;
+  if(s.life<=0||s.x<-2||s.y<TOP-2||s.x>SCREEN_W||s.y>SCREEN_H){s.alive=false;continue}
+  for(let j=0;j<MAX_ENEMIES;j++){const e=g.en[j];if(!e.alive||j===s.last)continue;
+   if(s.x+2>e.x&&s.x<e.x+e.w&&s.y+2>e.y&&s.y<e.y+e.h){
+    e.hp-=pea_damage();e.hit=3;if(e.hp<=0)kill_enemy(e);
+    if(s.pierce--<=0){s.alive=false;break}
+    /* a piercing pea moves on past this monster */
+    s.last=j;
+   }
+  }
+ }
+ /* monsters */
+ let boss_alive=false;
+ for(const e of g.en){if(!e.alive)continue;move_enemy(e);if(e.kind===EnBoss)boss_alive=true}
+ separate();
+ /* seeds */
+ for(const s of g.seeds){
+  if(!s.alive)continue;
+  s.x+=s.vx;s.y+=s.vy;
+  if(--s.life<=0||s.x<-3||s.y<TOP-3||s.x>SCREEN_W||s.y>SCREEN_H){s.alive=false;continue}
+  if(s.x+2>g.px+1&&s.x<g.px+6&&s.y+2>g.py+1&&s.y<g.py+6){s.alive=false;hurt(1)}
+ }
+ /* souls fly to you once you're close */
+ const mr=magnet();
+ for(const s of g.so){
+  if(!s.alive)continue;
+  const dx=g.px+2-s.x,dy=g.py+2-s.y,d=Math.sqrt(dx*dx+dy*dy);
+  if(d<4){s.alive=false;g.souls+=s.value;g.harvested+=s.value}
+  else if(d<mr){s.x+=dx/d*1.6;s.y+=dy/d*1.6}
+ }
+ if(g.hp<=0){g.hp=0;game_over();return}
+ if(g.boss_wave&&g.boss_out&&!boss_alive){for(const e of g.en)if(e.alive)kill_enemy(e);end_wave()}
+}
+function do_dash(){if(g.dash_cool>0)return;g.dash=7;g.dash_cool=50;S.dash()}
+function shop_key(k){
+ if(k==='left')g.sel=(g.sel+2)%3;
+ if(k==='right')g.sel=(g.sel+1)%3;
+ if(k==='ok'){const u=g.offer[g.sel],c=up_cost(u);if(g.sold[g.sel]||g.souls<c){S.nope();return}
+  g.souls-=c;g.lvl[u]++;if(u===UpHealth)g.maxhp+=3;g.sold[g.sel]=true;S.buy()}
+ if(k==='up'){const c=reroll_cost();if(g.souls<c){S.nope();return}g.souls-=c;g.rerolls++;roll_offers();S.buy()}
+ if(k==='down'){g.st='play';start_wave();S.start()}
+}
+
+/* ---------- drawing: the Flipper's canvas calls, on a 128x64 buffer ---------- */
+let color=1;
+const set_color=c=>{color=c};
+const dot=(x,y)=>{if(x<0||y<0||x>=SCREEN_W||y>=SCREEN_H)return;FB[y*SCREEN_W+x]=color};
+const boxf=(x,y,w,h)=>{for(let j=0;j<h;j++)for(let i=0;i<w;i++)dot(x+i,y+j)};
+const frame=(x,y,w,h)=>{for(let i=0;i<w;i++){dot(x+i,y);dot(x+i,y+h-1)}for(let j=0;j<h;j++){dot(x,y+j);dot(x+w-1,y+j)}};
+const hline=(x0,y,x1)=>{for(let x=x0;x<=x1;x++)dot(x,y)};
+function spr(s,x,y,flip){
+ for(let j=0;j<s.length;j++){const r=s[j],n=r.length;for(let i=0;i<n;i++){const ch=flip?r[n-1-i]:r[i];if(ch==='.')continue;set_color(ch==='X'?1:0);dot(x+i,y+j)}}
+ set_color(1);
+}
+/* a sprite drawn as a solid shape: the inside filled in, for a monster that was just hit */
+function spr_solid(s,x,y){for(let j=0;j<s.length;j++){const r=s[j];let a=-1,b=-1;for(let i=0;i<r.length;i++)if(r[i]!=='.'){if(a<0)a=i;b=i}if(a>=0)boxf(x+a,y+j,b-a+1,1)}}
+const text_w=(t,s)=>t.length?t.length*4*s-s:0;
+function text(t,x,y,s){for(const ch of t){const gl=FONT[ch];if(gl)for(let k=0;k<15;k++)if(gl[k]==='X'){if(s===1)dot(x+k%3,y+idiv(k,3));else boxf(x+(k%3)*s,y+idiv(k,3)*s,s,s)}x+=4*s}}
+const text_c=(t,y,s)=>text(t,idiv(SCREEN_W-text_w(t,s),2),y,s);
+/* text with a light rim, so it reads on top of the arena */
+function text_rim(t,y){const w=text_w(t,1),x=idiv(SCREEN_W-w,2);set_color(0);boxf(x-2,y-2,w+4,9);set_color(1);frame(x-2,y-2,w+4,9);text(t,x,y,1)}
+function draw_hud(){
+ text('W'+g.wave,0,1,1);
+ spr(SPR_HEART,13,1,false);
+ frame(19,1,26,5);
+ const fill=g.maxhp>0?idiv(g.hp*24,g.maxhp):0;if(fill>0)boxf(20,2,fill,3);
+ text(String(g.hp),47,1,1);
+ const b=g.boss_wave?'BOSS':String(idiv(g.wave_t+FPS-1,FPS));
+ text(b,74-idiv(text_w(b,1),2),1,1);
+ const sl=String(g.souls),w=text_w(sl,1);text(sl,SCREEN_W-w,1,1);spr(SPR_SOUL,SCREEN_W-w-5,2,false);
+ /* the dash is ready when this little bar is full */
+ const dc=g.dash_cool>0?idiv((50-g.dash_cool)*9,50):9;boxf(96,3,dc,1);
+ for(let x=0;x<SCREEN_W;x+=2)dot(x,8);
+}
+function enemy_sprite(e){
+ const alt=((g.tick>>3)&1)!==0;
+ switch(e.kind){
+ case EnGhoul:return alt?SPR_GHOUL2:SPR_GHOUL;
+ case EnBat:return ((g.tick>>2)&1)?SPR_BAT2:SPR_BAT;
+ case EnEye:return (e.cool<15&&((g.tick>>1)&1))?SPR_EYE2:SPR_EYE;
+ case EnBrute:return SPR_BRUTE;
+ default:return SPR_BOSS;
+ }
+}
+function draw_arena(){
+ const ox=g.shake>0?((g.tick&1)?1:-1):0;
+ for(const s of g.sp)if(s.alive&&((s.t>>2)&1))spr(SPR_MARK,s.x+ox,s.y,false);
+ g.so.forEach((s,i)=>{if(s.alive&&((g.tick+i)%16<13))spr(SPR_SOUL,Math.trunc(s.x)+ox,Math.trunc(s.y),false)});
+ for(const e of g.en){
+  if(!e.alive)continue;
+  const s=enemy_sprite(e),rows=s.length,x=Math.trunc(e.x)+ox,y=Math.trunc(e.y);
+  if(e.hit>0)spr_solid(s,x,y);
+  else{
+   /* a light inside, so the outline monsters stay readable on top of things */
+   set_color(0);boxf(x+1,y+1,e.w-2,rows-2);set_color(1);
+   spr(s,x,y,g.px<e.x);
+  }
+  if(e.kind===EnBoss){frame(34,TOP,60,4);boxf(35,TOP+1,idiv(e.hp*58,e.maxhp),2)}
+ }
+ for(const s of g.seeds)if(s.alive)spr(SPR_SEED,Math.trunc(s.x)+ox,Math.trunc(s.y),false);
+ for(const s of g.peas)if(s.alive)boxf(Math.trunc(s.x)+ox,Math.trunc(s.y),2,2);
+ /* puffs where monsters fell */
+ for(const p of g.pf){
+  if(p.t<=0)continue;const r=9-p.t;
+  dot(p.x-r+ox,p.y);dot(p.x+r+ox,p.y);dot(p.x+ox,p.y-r);dot(p.x+ox,p.y+r);
+  if(r>2){dot(p.x-r+2+ox,p.y-r+2);dot(p.x+r-2+ox,p.y+r-2);dot(p.x-r+2+ox,p.y+r-2);dot(p.x+r-2+ox,p.y-r+2)}
+ }
+ /* the potato blinks while it can't be hurt; a dash leaves a trail */
+ if(g.inv===0||((g.tick>>1)&1)){
+  const walking=g.up||g.down||g.left||g.right,s=(walking&&((g.tick>>2)&1))?SPR_POTATO2:SPR_POTATO;
+  const x=Math.trunc(g.px)+ox,y=Math.trunc(g.py);
+  set_color(0);boxf(x-1,y-1,9,9);set_color(1);
+  spr(s,x,y,g.fx<0);
+  /* the pea gun points where it shoots */
+  dot(x+3+Math.trunc(g.fx*5),y+3+Math.trunc(g.fy*5));
+  dot(x+3+Math.trunc(g.fx*4),y+3+Math.trunc(g.fy*4));
+  if(g.dash>0){dot(x+3-Math.trunc(g.fx*7),y+2);dot(x+3-Math.trunc(g.fx*9),y+4);dot(x+3-Math.trunc(g.fx*11),y+3)}
+ }
+}
+function draw_title(){
+ text_c('SPUD',2,3);text_c('ARENA',20,2);text_c('A HARVEST OF HORROR',33,1);
+ /* the potato chased by a ghoul */
+ const t=g.tick%200,x=t<100?10+t:210-t;
+ spr(SPR_POTATO,x,42,t>=100);spr(SPR_GHOUL,t<100?x-14:x+14,42,t<100);
+ if(g.best_wave>0)text_c('BEST: WAVE '+g.best_wave,52,1);
+ if((g.tick>>4)&1)text_c('OK = START',58,1);
+}
+function box_panel(x,y,w,h){set_color(0);boxf(x,y,w,h);set_color(1);frame(x,y,w,h);frame(x+2,y+2,w-4,h-4)}
+function draw_shop(){
+ text('WAVE '+g.wave+' DONE',0,1,1);
+ const sl=String(g.souls),w=text_w(sl,1);text(sl,SCREEN_W-w,1,1);spr(SPR_SOUL,SCREEN_W-w-5,2,false);
+ for(let x=0;x<SCREEN_W;x+=2)dot(x,8);
+ for(let i=0;i<3;i++){
+  const x=1+i*43,y=11,u=g.offer[i],on=i===g.sel;
+  frame(x,y,40,35);
+  if(on){frame(x+1,y+1,38,33);if((g.tick>>3)&1){dot(x+19,y-2);boxf(x+18,y-3,3,1)}}
+  spr(ICONS[u],x+16,y+3,false);
+  text(UP_NAME[u],x+idiv(40-text_w(UP_NAME[u],1),2),y+14,1);
+  if(g.sold[i]){const t=g.lvl[u]>=UP_MAX[u]&&!on?'MAX':'SOLD';text(t,x+idiv(40-text_w(t,1),2),y+22,1)}
+  else{
+   const lv='LV'+(g.lvl[u]+1);text(lv,x+idiv(40-text_w(lv,1),2),y+21,1);
+   const c=String(up_cost(u)),tw=text_w(c,1);
+   spr(SPR_SOUL,x+idiv(40-tw-5,2),y+28,false);text(c,x+idiv(40-tw-5,2)+5,y+27,1);
+   if(g.souls<up_cost(u)&&on&&((g.tick>>3)&1))hline(x+4,y+30,x+35);
+  }
+ }
+ text_c(UP_DESC[g.offer[g.sel]],49,1);
+ text('^ REROLL '+reroll_cost(),0,58,1);
+ text('v NEXT WAVE',SCREEN_W-text_w('v NEXT WAVE',1),58,1);
+}
+function draw(){
+ FB.fill(0);set_color(1);
+ switch(g.st){
+ case 'title':draw_title();break;
+ case 'shop':draw_shop();break;
+ default:
+  draw_hud();draw_arena();
+  if(g.msg_t>0&&((g.msg_t>>2)&1)&&g.st==='play')text_rim(g.msg,20);
+  if(g.st==='pause'){box_panel(22,19,84,28);text_c('PAUSED',24,1);text_c('OK = GO ON',32,1)}
+  else if(g.st==='over'||g.st==='win'){
+   box_panel(12,12,104,44);
+   text_c(g.st==='win'?'YOU SURVIVED!':'MASHED!',17,1);
+   text_c('WAVE '+g.wave+'   KILLS '+g.kills,26,1);
+   text_c('SOULS HARVESTED '+g.harvested,33,1);
+   if(g.new_best){if((g.tick>>3)&1)text_c('NEW RECORD!',41,1)}else text_c('BEST WAVE '+g.best_wave,41,1);
+   text_c('OK = AGAIN',48,1);
+  }
+ }
+}
+function flush(){const d=img.data;for(let i=0;i<SCREEN_W*SCREEN_H;i++){const c=FB[i]?ON:OFF,j=i*4;d[j]=c[0];d[j+1]=c[1];d[j+2]=c[2];d[j+3]=255}cx2.putImageData(img,0,0)}
+
+/* ---------- input: the same events as on the Flipper (press, release, short) ---------- */
+function handle(k,type){
+ if(type==='press'||type==='release'){const on=type==='press';if(k==='up')g.up=on;if(k==='down')g.down=on;if(k==='left')g.left=on;if(k==='right')g.right=on}
+ if(type==='press'){
+  switch(g.st){
+  case 'title':if(k==='ok'){game_reset();g.st='play';S.start()}break;
+  case 'play':if(k==='ok')do_dash();break;
+  case 'pause':if(k==='ok')g.st=g.back_to;break;
+  case 'shop':if(k!=='back')shop_key(k);break;
+  case 'over':case 'win':if(k==='ok'&&g.tick>20){game_reset();g.st='play';S.start()}break;
+  }
+ }else if(type==='short'&&k==='back'){
+  if(g.st==='play'||g.st==='shop'){g.back_to=g.st;g.st='pause'}
+  else if(g.st==='pause')g.st=g.back_to;
+  else if(g.st==='over'||g.st==='win')g.st='title';
+ }
+}
+const held={};
+const dev=root.querySelector('.fz-dev');
+const btns=[...root.querySelectorAll('[data-k]')];
+const vis=(k,on)=>btns.forEach(b=>{if(b.dataset.k===k)b.classList.toggle('on',on)});
+const down=k=>{if(held[k])return;held[k]=true;vis(k,true);wake();handle(k,'press')};
+const up=k=>{if(!held[k])return;held[k]=false;vis(k,false);handle(k,'release');handle(k,'short')};
+btns.forEach(b=>{const k=b.dataset.k;
+ b.addEventListener('pointerdown',e=>{e.preventDefault();try{b.setPointerCapture(e.pointerId)}catch(_){}down(k)});
+ ['pointerup','pointercancel','lostpointercapture'].forEach(n=>b.addEventListener(n,()=>up(k)));
+ b.addEventListener('contextmenu',e=>e.preventDefault());
+});
+/* the keyboard plays the game whose handheld is most on screen */
+function mine(){let best=null,bv=0;document.querySelectorAll('.fz-dev').forEach(d=>{const r=d.getBoundingClientRect(),v=Math.max(0,Math.min(r.bottom,innerHeight)-Math.max(r.top,0))/Math.max(1,r.height);if(v>bv){bv=v;best=d}});return bv>.3&&best===dev}
+const KM={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down',Enter:'ok',' ':'ok',Escape:'back',Backspace:'back',a:'left',d:'right',w:'up',s:'down'};
+addEventListener('keydown',e=>{const k=KM[e.key];if(!k||e.ctrlKey||e.metaKey||e.altKey)return;const f=e.target.closest&&e.target.closest('a,input,textarea,select,button');if(f&&!f.closest('.fz-dev'))return;if(!mine())return;e.preventDefault();if(!e.repeat)down(k)});
+addEventListener('keyup',e=>{const k=KM[e.key];if(k)up(k)});
+addEventListener('blur',()=>Object.keys(held).forEach(up));
+
+best_load();game_reset();g.st='title';
+
+/* off screen: pause, and stop drawing until the handheld is back in view */
+let onscreen=true;
+try{const io=new IntersectionObserver(es=>{for(const e of es){onscreen=e.isIntersecting;if(!onscreen){Object.keys(held).forEach(up);if(g.st==='play'){g.back_to='play';g.st='pause'}}}});io.observe(dev)}catch(_){}
+let last=performance.now(),acc=0;const DT=1000/FPS;
+function loop(now){requestAnimationFrame(loop);if(!onscreen){last=now;return}acc+=Math.min(250,now-last);last=now;while(acc>=DT){game_update();acc-=DT}draw();flush()}
+requestAnimationFrame(loop);
+
+/* for a side-by-side test with the C version: step the game by hand */
+root.spudTest={g,handle,game_update,draw,FB,setRand:f=>{rand=f},game_reset,stop:()=>{onscreen=false}};
+
+/* mini sprites next to the rules */
+const MS={potato:SPR_POTATO,ghoul:SPR_GHOUL,soul:SPR_SOUL,boss:SPR_BOSS};
+root.querySelectorAll('canvas[data-s]').forEach(c=>{
+ const ctx=c.getContext('2d'),id=ctx.createImageData(16,16),s=MS[c.dataset.s];if(!s)return;
+ const ox=(16-s[0].length)>>1,oy=(16-s.length)>>1;
+ for(let y=0;y<16;y++)for(let x=0;x<16;x++){const r=s[y-oy],ch=r&&r[x-ox];const col=ch==='X'?ON:OFF,j=(y*16+x)*4;id.data[j]=col[0];id.data[j+1]=col[1];id.data[j+2]=col[2];id.data[j+3]=255}
+ ctx.putImageData(id,0,0);
+});
+const cp=root.querySelector('.cp'),cmd=root.querySelector('.cmd');
+if(cp&&cmd)cp.addEventListener('click',()=>{cp.dataset.label=cp.dataset.label||cp.textContent;const done=t=>{cp.textContent=t;setTimeout(()=>{cp.textContent=cp.dataset.label},2000)};
+ try{navigator.clipboard.writeText(cmd.textContent).then(()=>done(UI.copied),()=>done(UI.fail))}catch(_){done(UI.fail)}});
+}
+}
+</script>
+</body>
+</html>
