@@ -1,0 +1,1227 @@
+/*
+ * Spud Arena - Invict Game Studio
+ * Flipper Zero external app (.fap). Build: ufbt launch
+ *
+ * The Flipper Zero version of the SNES homebrew Spud Arena: A Harvest of Horror.
+ * You are a potato with a pea gun. Survive twenty waves of monsters, harvest
+ * their souls and spend them on upgrades between the waves.
+ *
+ * D-pad: walk (the pea gun aims and fires by itself)   OK: dash
+ * Back: pause   Back on the title screen, or hold Back: quit
+ * Shop: Left/Right choose, OK buy, Up reroll, Down next wave
+ */
+#include <furi.h>
+#include <gui/gui.h>
+#include <input/input.h>
+#include <notification/notification_messages.h>
+#include <storage/storage.h>
+#include <math.h>
+#include <stdlib.h>
+#include <stdio.h>
+#include <string.h>
+
+#define SCREEN_W 128
+#define SCREEN_H 64
+#define TOP 10 /* the arena starts under the status line */
+#define FPS 30
+#define LAST_WAVE 20
+#define MAX_ENEMIES 22
+#define MAX_PEAS 24
+#define MAX_SEEDS 16
+#define MAX_SOULS 40
+#define MAX_SPAWNS 8
+#define MAX_PUFFS 8
+#define BEST_PATH APP_DATA_PATH("best.bin")
+
+/* ---------- sprites: X is a dark pixel, o a light pixel, . is left alone ---------- */
+static const char* const SPR_POTATO[] = {"..XXX..", ".XXXXX.", "XoXXoXX", "XXXXXXX", "XXoooXX", ".XXXXX.", "..X.X.."};
+static const char* const SPR_POTATO2[] = {"..XXX..", ".XXXXX.", "XoXXoXX", "XXXXXXX", "XXoooXX", ".XXXXX.", ".X...X."};
+static const char* const SPR_GHOUL[] = {"..XXX..", ".X...X.", "X.X.X.X", "X.....X", "X.XXX.X", "X.....X", "X.X.X.X"};
+static const char* const SPR_GHOUL2[] = {"..XXX..", ".X...X.", "X.X.X.X", "X.....X", "X.XXX.X", "X.....X", ".X.X.X."};
+static const char* const SPR_BAT[] = {"X.....X", "XX...XX", "XXXXXXX", "..XoX..", "..X.X.."};
+static const char* const SPR_BAT2[] = {"...X...", "..XoX..", "XXXXXXX", "XX...XX", "X.....X"};
+static const char* const SPR_EYE[] = {".XXXXX.", "X.....X", "X.XXX.X", "X.XoX.X", "X.XXX.X", "X.....X", ".XXXXX."};
+static const char* const SPR_EYE2[] = {".XXXXX.", "X.....X", "X.....X", "X.XXX.X", "X.....X", "X.....X", ".XXXXX."};
+static const char* const SPR_BRUTE[] = {".XXXXXXX.", "XX.....XX", "X.XX.XX.X", "X.XX.XX.X", "X.......X",
+                                        "X.X.X.X.X", "X..X.X..X", "XX.....XX", ".XXXXXXX."};
+static const char* const SPR_BOSS[] = {"......XX.......", ".......X.......", "..XXXXXXXXXXX..", ".XX...X.X...XX.",
+                                       "XX.XX.....XX.XX", "X..XXX...XXX..X", "X.............X", "X......X......X",
+                                       "X.X.........X.X", "X.XX.X.X.X.XX.X", "X..XXXXXXXXX..X", ".XX.........XX.",
+                                       "..XXXXXXXXXXX.."};
+static const char* const SPR_SEED[] = {"XXX", "X.X", "XXX"};
+static const char* const SPR_SOUL[] = {".X.", "XX.", "XXX", ".X."};
+static const char* const SPR_MARK[] = {"X...X", ".X.X.", "..X..", ".X.X.", "X...X"};
+static const char* const SPR_HEART[] = {".X.X.", "XXXXX", "XXXXX", ".XXX.", "..X.."};
+
+/* the upgrade icons in the shop, 9 by 9 */
+static const char* const ICONS[][9] = {
+    {"....X....", "...XXX...", "..XXXXX..", "...XXX...", "X..XXX..X", ".X.XXX.X.", "...XXX...", "...XXX...", "....X...."}, /* damage */
+    {"X...X....", ".X...X...", "..X...X..", "...X...X.", "....X...X", "...X...X.", "..X...X..", ".X...X...", "X...X...."}, /* rate */
+    {"...XXX...", ".XX...XX.", ".X.....X.", "X...X...X", "X..XXX..X", "X...X...X", ".X.....X.", ".XX...XX.", "...XXX..."}, /* range */
+    {".........", "XX.......", "XX....XX.", "......XX.", "XX.......", "XX....XX.", "......XX.", "XX.......", "XX......."}, /* multi */
+    {"....X....", "....XX...", "....XXX..", "XXXXXXXX.", "XXXXXXXXX", "XXXXXXXX.", "....XXX..", "....XX...", "....X...."}, /* pierce */
+    {"....XXX..", "...XXX...", "..XXX....", ".XXXXXX..", "....XXX..", "...XXX...", "..XX.....", ".XX......", "X........"}, /* speed */
+    {".XX...XX.", "XXXX.XXXX", "XXXXXXXXX", "XXXXXXXXX", "XXXXXXXXX", ".XXXXXXX.", "..XXXXX..", "...XXX...", "....X...."}, /* health */
+    {".XX...XX.", "X..X.X..X", "X...X...X", "X..XXX..X", "X.XXXXX.X", ".X.XXX.X.", "..X.X.X..", "...X.X...", "....X...."}, /* regen */
+    {"XXXXXXXXX", "X.......X", "X.XXXXX.X", "X.XXXXX.X", "X.XXXXX.X", ".X.XXX.X.", ".X.XXX.X.", "..X...X..", "...XXX..."}, /* armor */
+    {"XXX...XXX", "XXX...XXX", "X.X...X.X", "X.X...X.X", "X.X...X.X", "X..X.X..X", ".X..X..X.", "..X...X..", "...XXX..."}, /* magnet */
+};
+
+/* ---------- the 3x5 pixel font: 15 cells per glyph, row by row ---------- */
+static const char* glyph(char ch) {
+    switch(ch) {
+    case 'A': return ".X.X.XXXXX.XX.X";
+    case 'B': return "XX.X.XXX.X.XXX.";
+    case 'C': return ".XXX..X..X...XX";
+    case 'D': return "XX.X.XX.XX.XXX.";
+    case 'E': return "XXXX..XX.X..XXX";
+    case 'F': return "XXXX..XX.X..X..";
+    case 'G': return ".XXX..X.XX.X.XX";
+    case 'H': return "X.XX.XXXXX.XX.X";
+    case 'I': return "XXX.X..X..X.XXX";
+    case 'J': return "..X..X..XX.X.X.";
+    case 'K': return "X.XX.XXX.X.XX.X";
+    case 'L': return "X..X..X..X..XXX";
+    case 'M': return "X.XXXXXXXX.XX.X";
+    case 'N': return "XX.X.XX.XX.XX.X";
+    case 'O': return ".X.X.XX.XX.X.X.";
+    case 'P': return "XX.X.XXX.X..X..";
+    case 'Q': return ".X.X.XX.XX.X.XX";
+    case 'R': return "XX.X.XXX.X.XX.X";
+    case 'S': return ".XXX...X...XXX.";
+    case 'T': return "XXX.X..X..X..X.";
+    case 'U': return "X.XX.XX.XX.XXXX";
+    case 'V': return "X.XX.XX.XX.X.X.";
+    case 'W': return "X.XX.XXXXXXXX.X";
+    case 'X': return "X.XX.X.X.X.XX.X";
+    case 'Y': return "X.XX.X.X..X..X.";
+    case 'Z': return "XXX..X.X.X..XXX";
+    case '0': return "XXXX.XX.XX.XXXX";
+    case '1': return ".X.XX..X..X.XXX";
+    case '2': return "XX...X.X.X..XXX";
+    case '3': return "XX...X.X...XXX.";
+    case '4': return "X.XX.XXXX..X..X";
+    case '5': return "XXXX..XX...XXX.";
+    case '6': return ".XXX..XXXX.XXXX";
+    case '7': return "XXX..X.X..X..X.";
+    case '8': return "XXXX.XXXXX.XXXX";
+    case '9': return "XXXX.XXXX..XXX.";
+    case ':': return "....X.....X....";
+    case '!': return ".X..X..X.....X.";
+    case '+': return "....X.XXX.X....";
+    case '-': return "......XXX......";
+    case '.': return ".............X.";
+    case '/': return "..X..X.X.X..X..";
+    case '%': return "X.X..X.X.X..X.X";
+    case '^': return ".X.X.X.........";
+    case 'v': return ".........X.X.X.";
+    case '=': return "...XXX...XXX...";
+    case '<': return "..X.X.X...X...X";
+    case '>': return "X...X...X.X.X..";
+    default: return NULL;
+    }
+}
+
+typedef enum { StTitle, StPlay, StPause, StShop, StOver, StWin } State;
+typedef enum { EvTick, EvInput } EvType;
+typedef struct {
+    EvType type;
+    InputEvent input;
+} AppEvent;
+
+typedef enum { EnGhoul, EnBat, EnEye, EnBrute, EnBoss } EnemyKind;
+typedef enum { UpDamage, UpRate, UpRange, UpMulti, UpPierce, UpSpeed, UpHealth, UpRegen, UpArmor, UpMagnet, UP_COUNT } UpKind;
+
+static const char* const UP_NAME[UP_COUNT] = {"DAMAGE", "RATE", "RANGE", "MULTI", "PIERCE", "SPEED", "HEALTH", "REGEN", "ARMOR", "MAGNET"};
+static const char* const UP_DESC[UP_COUNT] = {"+1 DAMAGE PER PEA", "SHOOT FASTER", "SHOOT FARTHER", "ONE MORE PEA PER SHOT",
+                                              "PEAS GO THROUGH ONE MORE", "WALK FASTER", "+3 MAX HP", "HEAL OVER TIME",
+                                              "TAKE LESS DAMAGE", "PULL SOULS FROM FARTHER"};
+static const uint8_t UP_COST[UP_COUNT] = {6, 6, 4, 12, 9, 5, 5, 7, 8, 4};
+static const uint8_t UP_MAX[UP_COUNT] = {6, 5, 4, 3, 3, 4, 5, 4, 3, 3};
+
+typedef struct {
+    float x, y, vx, vy;
+    int hp, maxhp, cool, hit, w, h;
+    EnemyKind kind;
+    bool alive;
+} Enemy;
+
+typedef struct {
+    float x, y, vx, vy, life;
+    int pierce, last; /* last: the monster this pea went through, so it doesn't hit it twice */
+    bool alive;
+} Shot;
+
+typedef struct {
+    float x, y;
+    int value;
+    bool alive;
+} Soul;
+
+typedef struct {
+    int x, y, t;
+    EnemyKind kind;
+    bool alive;
+} Spawn;
+
+typedef struct {
+    int x, y, t;
+} Puff;
+
+typedef struct {
+    FuriMutex* mutex;
+    State st, back_to;
+    uint32_t tick;
+    /* the potato */
+    float px, py, fx, fy; /* position and the way it faces */
+    int hp, maxhp, inv, dash, dash_cool, gun_cool, regen_t;
+    bool up, down, left, right;
+    /* the run */
+    int wave, wave_t, spawn_t, souls, harvested, kills, best_wave, best_kills, msg_t, shake;
+    bool boss_wave, boss_out, new_best;
+    char msg[24];
+    uint8_t lvl[UP_COUNT];
+    /* the shop */
+    uint8_t offer[3];
+    bool sold[3];
+    int sel, rerolls;
+    Enemy en[MAX_ENEMIES];
+    Shot peas[MAX_PEAS];
+    Shot seeds[MAX_SEEDS];
+    Soul so[MAX_SOULS];
+    Spawn sp[MAX_SPAWNS];
+    Puff pf[MAX_PUFFS];
+} Game;
+
+/* ---------- sound ---------- */
+static const NotificationSequence seq_start = {
+    &message_note_c5, &message_delay_50, &message_note_g5, &message_delay_50, &message_sound_off, NULL};
+static const NotificationSequence seq_hurt = {
+    &message_vibro_on, &message_note_c3, &message_delay_50, &message_note_a2, &message_delay_50,
+    &message_sound_off, &message_vibro_off, NULL};
+static const NotificationSequence seq_dash = {&message_note_e6, &message_delay_10, &message_note_a6, &message_delay_10, &message_sound_off, NULL};
+static const NotificationSequence seq_clear = {
+    &message_note_c6, &message_delay_50, &message_note_e6, &message_delay_50, &message_note_g6,
+    &message_delay_50, &message_note_c7, &message_delay_100, &message_sound_off, NULL};
+static const NotificationSequence seq_buy = {&message_note_g6, &message_delay_25, &message_note_d7, &message_delay_25, &message_sound_off, NULL};
+static const NotificationSequence seq_nope = {&message_note_c4, &message_delay_50, &message_sound_off, NULL};
+static const NotificationSequence seq_boss = {
+    &message_note_c4, &message_delay_100, &message_note_b3, &message_delay_100, &message_note_c4,
+    &message_delay_100, &message_note_g3, &message_delay_250, &message_sound_off, NULL};
+static const NotificationSequence seq_over = {
+    &message_note_g4, &message_delay_100, &message_note_e4, &message_delay_100, &message_note_c4,
+    &message_delay_250, &message_sound_off, NULL};
+static const NotificationSequence seq_win = {
+    &message_note_c6, &message_delay_100, &message_note_g6, &message_delay_100, &message_note_e6,
+    &message_delay_100, &message_note_c7, &message_delay_250, &message_sound_off, NULL};
+
+/* ---------- helpers ---------- */
+static float rndf(float a, float b) {
+    return a + (float)(rand() % 1000) / 1000.0f * (b - a);
+}
+
+static int rndi(int n) {
+    return n > 0 ? rand() % n : 0;
+}
+
+static float clampf(float v, float a, float b) {
+    return v < a ? a : (v > b ? b : v);
+}
+
+static int sprite_w(const char* const* s) {
+    return (int)strlen(s[0]);
+}
+
+static void say(Game* g, const char* m) {
+    strncpy(g->msg, m, sizeof(g->msg) - 1);
+    g->msg[sizeof(g->msg) - 1] = 0;
+    g->msg_t = 50;
+}
+
+/* ---------- numbers that follow from the upgrades ---------- */
+static int pea_damage(const Game* g) {
+    return 3 + g->lvl[UpDamage];
+}
+static int fire_delay(const Game* g) {
+    return 16 - 2 * g->lvl[UpRate];
+}
+static float gun_range(const Game* g) {
+    return 46.0f + 12.0f * g->lvl[UpRange];
+}
+static float walk_speed(const Game* g) {
+    return 0.95f + 0.12f * g->lvl[UpSpeed];
+}
+static float magnet(const Game* g) {
+    return 12.0f + 10.0f * g->lvl[UpMagnet];
+}
+static int up_cost(const Game* g, int k) {
+    return UP_COST[k] * (2 + g->lvl[k]) * (4 + g->wave) / 8;
+}
+static int reroll_cost(const Game* g) {
+    return 2 + g->rerolls + g->wave / 4;
+}
+static int wave_frames(int wave) {
+    int s = 18 + wave;
+    if(s > 36) s = 36;
+    return s * FPS;
+}
+
+/* ---------- best run ---------- */
+static void best_load(Game* g) {
+    int v[2] = {0, 0};
+    Storage* s = furi_record_open(RECORD_STORAGE);
+    File* f = storage_file_alloc(s);
+    if(storage_file_open(f, BEST_PATH, FSAM_READ, FSOM_OPEN_EXISTING)) {
+        if(storage_file_read(f, v, sizeof(v)) != sizeof(v)) v[0] = v[1] = 0;
+    }
+    storage_file_close(f);
+    storage_file_free(f);
+    furi_record_close(RECORD_STORAGE);
+    g->best_wave = v[0];
+    g->best_kills = v[1];
+}
+
+static void best_save(Game* g) {
+    int v[2] = {g->best_wave, g->best_kills};
+    Storage* s = furi_record_open(RECORD_STORAGE);
+    File* f = storage_file_alloc(s);
+    if(storage_file_open(f, BEST_PATH, FSAM_WRITE, FSOM_CREATE_ALWAYS)) storage_file_write(f, v, sizeof(v));
+    storage_file_close(f);
+    storage_file_free(f);
+    furi_record_close(RECORD_STORAGE);
+}
+
+/* ---------- the run ---------- */
+static void clear_field(Game* g) {
+    memset(g->en, 0, sizeof(g->en));
+    memset(g->peas, 0, sizeof(g->peas));
+    memset(g->seeds, 0, sizeof(g->seeds));
+    memset(g->so, 0, sizeof(g->so));
+    memset(g->sp, 0, sizeof(g->sp));
+    memset(g->pf, 0, sizeof(g->pf));
+}
+
+static void start_wave(Game* g) {
+    clear_field(g);
+    g->wave++;
+    g->wave_t = wave_frames(g->wave);
+    g->spawn_t = 20;
+    g->boss_wave = (g->wave == 10 || g->wave == LAST_WAVE);
+    g->boss_out = false;
+    g->hp = g->maxhp; /* every wave starts with full health */
+    g->inv = 30;
+    g->px = 60;
+    g->py = 34;
+    char m[24];
+    if(g->boss_wave)
+        snprintf(m, sizeof(m), "WAVE %d: BOSS!", g->wave);
+    else
+        snprintf(m, sizeof(m), "WAVE %d", g->wave);
+    say(g, m);
+}
+
+static void game_reset(Game* g) {
+    g->wave = 0;
+    g->souls = 0;
+    g->harvested = 0;
+    g->kills = 0;
+    g->maxhp = 12;
+    g->dash = 0;
+    g->dash_cool = 0;
+    g->gun_cool = 10;
+    g->regen_t = 0;
+    g->fx = 1;
+    g->fy = 0;
+    g->shake = 0;
+    g->new_best = false;
+    memset(g->lvl, 0, sizeof(g->lvl));
+    start_wave(g);
+}
+
+static void puff(Game* g, int x, int y) {
+    for(int i = 0; i < MAX_PUFFS; i++)
+        if(g->pf[i].t <= 0) {
+            g->pf[i].x = x;
+            g->pf[i].y = y;
+            g->pf[i].t = 8;
+            return;
+        }
+}
+
+static void drop_soul(Game* g, float x, float y, int value) {
+    for(int i = 0; i < MAX_SOULS; i++)
+        if(!g->so[i].alive) {
+            g->so[i].alive = true;
+            g->so[i].x = x;
+            g->so[i].y = y;
+            g->so[i].value = value;
+            return;
+        }
+    g->souls += value; /* no room on the floor: straight into the pocket */
+    g->harvested += value;
+}
+
+static void enemy_init(Game* g, Enemy* e, EnemyKind k, float x, float y) {
+    static const int base_hp[] = {4, 3, 6, 14, 150};
+    memset(e, 0, sizeof(Enemy));
+    e->alive = true;
+    e->kind = k;
+    e->x = x;
+    e->y = y;
+    /* monsters get tougher every wave, and faster toward the end */
+    float w1 = (float)(g->wave - 1), scale = 1.0f + 0.1f * w1 + 0.015f * w1 * w1;
+    if(k == EnBoss) scale = (g->wave >= LAST_WAVE) ? 2.8f : 1.0f;
+    e->maxhp = e->hp = (int)(base_hp[k] * scale + 0.5f);
+    e->cool = 60 + rndi(60);
+    const char* const* s = k == EnGhoul ? SPR_GHOUL : k == EnBat ? SPR_BAT : k == EnEye ? SPR_EYE : k == EnBrute ? SPR_BRUTE : SPR_BOSS;
+    e->w = sprite_w(s);
+    e->h = k == EnBat ? 5 : k == EnBrute ? 9 : k == EnBoss ? 13 : 7;
+}
+
+static Enemy* free_enemy(Game* g) {
+    for(int i = 0; i < MAX_ENEMIES; i++)
+        if(!g->en[i].alive) return &g->en[i];
+    return NULL;
+}
+
+static EnemyKind pick_kind(const Game* g) {
+    int w = g->wave, r = rndi(100);
+    if(w >= 9 && r < 12) return EnBrute;
+    if(w >= 5 && r < 30) return EnEye;
+    if(w >= 3 && r < 55) return EnBat;
+    return EnGhoul;
+}
+
+/* a blinking cross shows where a monster is about to come up, never right on top of you */
+static void add_spawn(Game* g, EnemyKind k) {
+    for(int i = 0; i < MAX_SPAWNS; i++)
+        if(!g->sp[i].alive) {
+            for(int t = 0; t < 30; t++) {
+                int x = 2 + rndi(SCREEN_W - 16), y = TOP + 2 + rndi(SCREEN_H - TOP - 14);
+                float dx = x - g->px, dy = y - g->py;
+                if(dx * dx + dy * dy > 30 * 30) {
+                    g->sp[i].alive = true;
+                    g->sp[i].x = x;
+                    g->sp[i].y = y;
+                    g->sp[i].t = 36;
+                    g->sp[i].kind = k;
+                    return;
+                }
+            }
+            return;
+        }
+}
+
+static void fire_seed(Game* g, float x, float y, float dx, float dy, float speed) {
+    float d = sqrtf(dx * dx + dy * dy);
+    if(d < 0.01f) return;
+    for(int i = 0; i < MAX_SEEDS; i++)
+        if(!g->seeds[i].alive) {
+            Shot* s = &g->seeds[i];
+            s->alive = true;
+            s->x = x;
+            s->y = y;
+            s->vx = dx / d * speed;
+            s->vy = dy / d * speed;
+            s->life = 200;
+            return;
+        }
+}
+
+static void hurt(Game* g, int dmg, NotificationApp* n) {
+    if(g->inv > 0 || g->dash > 0) return;
+    dmg -= g->lvl[UpArmor];
+    if(dmg < 1) dmg = 1;
+    g->hp -= dmg;
+    g->inv = 40;
+    g->shake = 6;
+    if(n) notification_message(n, &seq_hurt);
+}
+
+static void roll_offers(Game* g) {
+    for(int i = 0; i < 3; i++) {
+        int k = 0;
+        for(int t = 0; t < 50; t++) {
+            k = rndi(UP_COUNT);
+            bool dup = false;
+            for(int j = 0; j < i; j++)
+                if(g->offer[j] == k) dup = true;
+            if(!dup && g->lvl[k] < UP_MAX[k]) break;
+        }
+        bool dup = false;
+        for(int j = 0; j < i; j++)
+            if(g->offer[j] == k) dup = true;
+        g->offer[i] = (uint8_t)k;
+        g->sold[i] = dup || g->lvl[k] >= UP_MAX[k]; /* nothing left to offer here */
+    }
+}
+
+static void end_wave(Game* g, NotificationApp* n) {
+    /* the souls still on the floor are harvested too */
+    for(int i = 0; i < MAX_SOULS; i++)
+        if(g->so[i].alive) {
+            g->souls += g->so[i].value;
+            g->harvested += g->so[i].value;
+        }
+    clear_field(g);
+    if(g->wave >= LAST_WAVE) {
+        g->st = StWin;
+        g->tick = 0;
+        if(g->wave > g->best_wave || (g->wave == g->best_wave && g->kills > g->best_kills)) {
+            g->best_wave = g->wave;
+            g->best_kills = g->kills;
+            g->new_best = true;
+            best_save(g);
+        }
+        if(n) notification_message(n, &seq_win);
+        return;
+    }
+    g->st = StShop;
+    g->sel = 0;
+    g->rerolls = 0;
+    roll_offers(g);
+    if(n) notification_message(n, &seq_clear);
+}
+
+static void game_over(Game* g, NotificationApp* n) {
+    g->st = StOver;
+    g->tick = 0;
+    if(g->wave > g->best_wave || (g->wave == g->best_wave && g->kills > g->best_kills)) {
+        g->best_wave = g->wave;
+        g->best_kills = g->kills;
+        g->new_best = true;
+        best_save(g);
+    }
+    if(n) notification_message(n, &seq_over);
+}
+
+static void kill_enemy(Game* g, Enemy* e) {
+    static const int worth[] = {1, 1, 2, 3, 30};
+    e->alive = false;
+    g->kills++;
+    puff(g, (int)(e->x + e->w / 2), (int)(e->y + e->h / 2));
+    if(e->kind == EnBoss) {
+        for(int i = 0; i < 10; i++) drop_soul(g, e->x + rndf(0, 14), e->y + rndf(0, 12), 3);
+    } else {
+        drop_soul(g, e->x + e->w / 2 - 1, e->y + e->h / 2 - 1, worth[e->kind]);
+    }
+}
+
+/* the pea gun aims at the nearest monster in range and fires by itself */
+static void shoot(Game* g) {
+    if(g->gun_cool > 0) {
+        g->gun_cool--;
+        return;
+    }
+    float cx = g->px + 3, cy = g->py + 3, r = gun_range(g), best = r * r;
+    Enemy* tgt = NULL;
+    for(int i = 0; i < MAX_ENEMIES; i++) {
+        Enemy* e = &g->en[i];
+        if(!e->alive) continue;
+        float dx = e->x + e->w / 2.0f - cx, dy = e->y + e->h / 2.0f - cy, d = dx * dx + dy * dy;
+        if(d < best) {
+            best = d;
+            tgt = e;
+        }
+    }
+    if(!tgt) return;
+    float dx = tgt->x + tgt->w / 2.0f - cx, dy = tgt->y + tgt->h / 2.0f - cy, d = sqrtf(dx * dx + dy * dy);
+    if(d < 0.01f) d = 0.01f;
+    float a = atan2f(dy, dx);
+    int n = 1 + g->lvl[UpMulti];
+    for(int k = 0; k < n; k++) {
+        float aa = a + (k - (n - 1) / 2.0f) * 0.22f;
+        for(int i = 0; i < MAX_PEAS; i++)
+            if(!g->peas[i].alive) {
+                Shot* s = &g->peas[i];
+                s->alive = true;
+                s->x = cx - 1;
+                s->y = cy - 1;
+                s->vx = cosf(aa) * 2.6f;
+                s->vy = sinf(aa) * 2.6f;
+                s->life = r / 2.6f + 2;
+                s->pierce = g->lvl[UpPierce];
+                s->last = -1;
+                break;
+            }
+    }
+    g->fx = dx / d;
+    g->fy = dy / d;
+    g->gun_cool = fire_delay(g);
+}
+
+static void move_enemy(Game* g, Enemy* e, NotificationApp* n) {
+    float cx = e->x + e->w / 2.0f, cy = e->y + e->h / 2.0f;
+    float dx = g->px + 3 - cx, dy = g->py + 3 - cy, d = sqrtf(dx * dx + dy * dy);
+    if(d < 0.01f) d = 0.01f;
+    float ux = dx / d, uy = dy / d;
+    switch(e->kind) {
+    case EnGhoul:
+        e->x += ux * 0.36f;
+        e->y += uy * 0.36f;
+        break;
+    case EnBat: {
+        float wob = sinf((g->tick + (int)(e->x * 7)) * 0.2f);
+        e->x += ux * 0.58f - uy * wob * 0.5f;
+        e->y += uy * 0.58f + ux * wob * 0.5f;
+        break;
+    }
+    case EnEye:
+        /* keeps its distance and spits seeds */
+        if(d > 38) {
+            e->x += ux * 0.3f;
+            e->y += uy * 0.3f;
+        } else if(d < 28) {
+            e->x -= ux * 0.25f;
+            e->y -= uy * 0.25f;
+        }
+        if(--e->cool <= 0) {
+            fire_seed(g, cx - 1, cy - 1, dx, dy, 0.9f);
+            e->cool = 120;
+        }
+        break;
+    case EnBrute:
+        e->x += ux * 0.26f;
+        e->y += uy * 0.26f;
+        break;
+    case EnBoss:
+        e->x += ux * 0.22f;
+        e->y += uy * 0.22f;
+        if(--e->cool <= 0) {
+            /* a ring of seeds, and now and then a few ghouls */
+            int ring = g->wave >= LAST_WAVE ? 10 : 6;
+            for(int k = 0; k < ring; k++) {
+                float a = k * 6.2832f / ring + g->tick * 0.05f;
+                fire_seed(g, cx - 1, cy - 1, cosf(a), sinf(a), 0.8f);
+            }
+            if(rndi(2) == 0) {
+                add_spawn(g, EnGhoul);
+                add_spawn(g, EnGhoul);
+            }
+            e->cool = g->wave >= LAST_WAVE ? 80 : 110;
+        }
+        break;
+    }
+    e->x = clampf(e->x, 0, SCREEN_W - e->w);
+    e->y = clampf(e->y, TOP, SCREEN_H - e->h);
+    if(e->hit > 0) e->hit--;
+    /* touching the potato hurts */
+    if(g->px + 1 < e->x + e->w && g->px + 6 > e->x && g->py + 1 < e->y + e->h && g->py + 6 > e->y) {
+        int dmg = (e->kind == EnBoss || e->kind == EnBrute) ? 2 : 1 + (g->wave >= 13 ? 1 : 0);
+        hurt(g, dmg, n);
+    }
+}
+
+/* monsters push each other apart a little, so they don't melt into one */
+static void separate(Game* g) {
+    for(int i = 0; i < MAX_ENEMIES; i++) {
+        Enemy* a = &g->en[i];
+        if(!a->alive) continue;
+        for(int j = i + 1; j < MAX_ENEMIES; j++) {
+            Enemy* b = &g->en[j];
+            if(!b->alive) continue;
+            float dx = (b->x + b->w / 2.0f) - (a->x + a->w / 2.0f), dy = (b->y + b->h / 2.0f) - (a->y + a->h / 2.0f);
+            float minx = (a->w + b->w) / 2.0f, miny = (a->h + b->h) / 2.0f;
+            if(fabsf(dx) < minx && fabsf(dy) < miny) {
+                float push = 0.25f;
+                float sx = dx >= 0 ? push : -push, sy = dy >= 0 ? push : -push;
+                if(a->kind != EnBoss) {
+                    a->x -= sx;
+                    a->y -= sy;
+                }
+                if(b->kind != EnBoss) {
+                    b->x += sx;
+                    b->y += sy;
+                }
+            }
+        }
+    }
+}
+
+static void game_update(Game* g, NotificationApp* n) {
+    g->tick++;
+    if(g->msg_t > 0) g->msg_t--;
+    for(int i = 0; i < MAX_PUFFS; i++)
+        if(g->pf[i].t > 0) g->pf[i].t--;
+    if(g->st != StPlay) return;
+    if(g->shake > 0) g->shake--;
+
+    /* walking, and the dash */
+    float mx = (g->right ? 1.0f : 0.0f) - (g->left ? 1.0f : 0.0f), my = (g->down ? 1.0f : 0.0f) - (g->up ? 1.0f : 0.0f);
+    if(mx != 0 && my != 0) {
+        mx *= 0.7071f;
+        my *= 0.7071f;
+    }
+    float sp = walk_speed(g);
+    if(g->dash > 0) {
+        g->dash--;
+        sp *= 3.2f;
+        if(mx == 0 && my == 0) {
+            mx = g->fx;
+            my = g->fy;
+        }
+    }
+    if(g->dash_cool > 0) g->dash_cool--;
+    g->px = clampf(g->px + mx * sp, 0, SCREEN_W - 7);
+    g->py = clampf(g->py + my * sp, TOP, SCREEN_H - 7);
+    if(g->inv > 0) g->inv--;
+    if(g->lvl[UpRegen] > 0 && g->hp < g->maxhp && ++g->regen_t >= (12 - 2 * g->lvl[UpRegen]) * FPS) {
+        g->regen_t = 0;
+        g->hp++;
+    }
+
+    /* the wave clock and new monsters */
+    if(g->boss_wave && !g->boss_out && g->wave_t < wave_frames(g->wave) - 2 * FPS) {
+        Enemy* e = free_enemy(g);
+        if(e) {
+            enemy_init(g, e, EnBoss, SCREEN_W / 2 - 7, TOP);
+            if(g->py < TOP + 24) e->y = SCREEN_H - 13;
+            g->boss_out = true;
+            say(g, "THE PUMPKIN KING");
+            notification_message(n, &seq_boss);
+        }
+    }
+    if(!g->boss_wave && --g->wave_t <= 0) {
+        end_wave(g, n);
+        return;
+    }
+    if(g->boss_wave && g->wave_t > 0) g->wave_t--;
+    /* in a boss wave only the boss calls in help */
+    if(!g->boss_wave && --g->spawn_t <= 0) {
+        int every = 54 - g->wave * 3 / 2;
+        if(every < 22) every = 22;
+        g->spawn_t = every;
+        int group = 1 + g->wave / 6;
+        for(int k = 0; k < group; k++) add_spawn(g, pick_kind(g));
+    }
+    for(int i = 0; i < MAX_SPAWNS; i++) {
+        Spawn* s = &g->sp[i];
+        if(!s->alive) continue;
+        if(--s->t <= 0) {
+            s->alive = false;
+            Enemy* e = free_enemy(g);
+            if(e) enemy_init(g, e, s->kind, s->x, s->y);
+        }
+    }
+
+    shoot(g);
+
+    /* peas */
+    for(int i = 0; i < MAX_PEAS; i++) {
+        Shot* s = &g->peas[i];
+        if(!s->alive) continue;
+        s->x += s->vx;
+        s->y += s->vy;
+        s->life -= 1;
+        if(s->life <= 0 || s->x < -2 || s->y < TOP - 2 || s->x > SCREEN_W || s->y > SCREEN_H) {
+            s->alive = false;
+            continue;
+        }
+        for(int j = 0; j < MAX_ENEMIES; j++) {
+            Enemy* e = &g->en[j];
+            if(!e->alive || j == s->last) continue;
+            if(s->x + 2 > e->x && s->x < e->x + e->w && s->y + 2 > e->y && s->y < e->y + e->h) {
+                e->hp -= pea_damage(g);
+                e->hit = 3;
+                if(e->hp <= 0) kill_enemy(g, e);
+                if(s->pierce-- <= 0) {
+                    s->alive = false;
+                    break;
+                }
+                /* a piercing pea moves on past this monster */
+                s->last = j;
+            }
+        }
+    }
+
+    /* monsters */
+    bool boss_alive = false;
+    for(int i = 0; i < MAX_ENEMIES; i++) {
+        Enemy* e = &g->en[i];
+        if(!e->alive) continue;
+        move_enemy(g, e, n);
+        if(e->kind == EnBoss) boss_alive = true;
+    }
+    separate(g);
+
+    /* seeds */
+    for(int i = 0; i < MAX_SEEDS; i++) {
+        Shot* s = &g->seeds[i];
+        if(!s->alive) continue;
+        s->x += s->vx;
+        s->y += s->vy;
+        if(--s->life <= 0 || s->x < -3 || s->y < TOP - 3 || s->x > SCREEN_W || s->y > SCREEN_H) {
+            s->alive = false;
+            continue;
+        }
+        if(s->x + 2 > g->px + 1 && s->x < g->px + 6 && s->y + 2 > g->py + 1 && s->y < g->py + 6) {
+            s->alive = false;
+            hurt(g, 1, n);
+        }
+    }
+
+    /* souls fly to you once you're close */
+    float mr = magnet(g);
+    for(int i = 0; i < MAX_SOULS; i++) {
+        Soul* s = &g->so[i];
+        if(!s->alive) continue;
+        float dx = g->px + 2 - s->x, dy = g->py + 2 - s->y, d = sqrtf(dx * dx + dy * dy);
+        if(d < 4) {
+            s->alive = false;
+            g->souls += s->value;
+            g->harvested += s->value;
+        } else if(d < mr) {
+            s->x += dx / d * 1.6f;
+            s->y += dy / d * 1.6f;
+        }
+    }
+
+    if(g->hp <= 0) {
+        g->hp = 0;
+        game_over(g, n);
+        return;
+    }
+    if(g->boss_wave && g->boss_out && !boss_alive) {
+        for(int i = 0; i < MAX_ENEMIES; i++)
+            if(g->en[i].alive) kill_enemy(g, &g->en[i]);
+        end_wave(g, n);
+    }
+}
+
+static void do_dash(Game* g, NotificationApp* n) {
+    if(g->dash_cool > 0) return;
+    g->dash = 7;
+    g->dash_cool = 50;
+    if(n) notification_message(n, &seq_dash);
+}
+
+static void shop_key(Game* g, InputKey k, NotificationApp* n) {
+    if(k == InputKeyLeft) g->sel = (g->sel + 2) % 3;
+    if(k == InputKeyRight) g->sel = (g->sel + 1) % 3;
+    if(k == InputKeyOk) {
+        int u = g->offer[g->sel], c = up_cost(g, u);
+        if(g->sold[g->sel] || g->souls < c) {
+            if(n) notification_message(n, &seq_nope);
+            return;
+        }
+        g->souls -= c;
+        g->lvl[u]++;
+        if(u == UpHealth) g->maxhp += 3;
+        g->sold[g->sel] = true;
+        if(n) notification_message(n, &seq_buy);
+    }
+    if(k == InputKeyUp) {
+        int c = reroll_cost(g);
+        if(g->souls < c) {
+            if(n) notification_message(n, &seq_nope);
+            return;
+        }
+        g->souls -= c;
+        g->rerolls++;
+        roll_offers(g);
+        if(n) notification_message(n, &seq_buy);
+    }
+    if(k == InputKeyDown) {
+        g->st = StPlay;
+        start_wave(g);
+        if(n) notification_message(n, &seq_start);
+    }
+}
+
+/* ---------- drawing ---------- */
+static void spr(Canvas* c, const char* const* s, int rows, int x, int y, bool flip, bool invert) {
+    for(int j = 0; j < rows; j++) {
+        const char* r = s[j];
+        int n = (int)strlen(r);
+        for(int i = 0; i < n; i++) {
+            char ch = flip ? r[n - 1 - i] : r[i];
+            if(ch == '.') continue;
+            bool dark = (ch == 'X') != invert;
+            if(invert && ch == 'o') dark = true;
+            canvas_set_color(c, dark ? ColorBlack : ColorWhite);
+            canvas_draw_dot(c, x + i, y + j);
+        }
+    }
+    canvas_set_color(c, ColorBlack);
+}
+
+/* a sprite drawn as a solid shape: the inside filled in, for a monster that was just hit */
+static void spr_solid(Canvas* c, const char* const* s, int rows, int x, int y) {
+    for(int j = 0; j < rows; j++) {
+        const char* r = s[j];
+        int n = (int)strlen(r), a = -1, b = -1;
+        for(int i = 0; i < n; i++)
+            if(r[i] != '.') {
+                if(a < 0) a = i;
+                b = i;
+            }
+        if(a >= 0) canvas_draw_box(c, x + a, y + j, b - a + 1, 1);
+    }
+}
+
+static int text_w(const char* t, int s) {
+    int n = (int)strlen(t);
+    return n ? n * 4 * s - s : 0;
+}
+
+static void text(Canvas* c, const char* t, int x, int y, int s) {
+    for(; *t; t++) {
+        const char* gl = glyph(*t);
+        if(gl)
+            for(int k = 0; k < 15; k++)
+                if(gl[k] == 'X') {
+                    if(s == 1)
+                        canvas_draw_dot(c, x + (k % 3), y + k / 3);
+                    else
+                        canvas_draw_box(c, x + (k % 3) * s, y + (k / 3) * s, s, s);
+                }
+        x += 4 * s;
+    }
+}
+
+static void text_c(Canvas* c, const char* t, int y, int s) {
+    text(c, t, (SCREEN_W - text_w(t, s)) / 2, y, s);
+}
+
+/* text with a light rim, so it reads on top of the arena */
+static void text_rim(Canvas* c, const char* t, int y) {
+    int w = text_w(t, 1), x = (SCREEN_W - w) / 2;
+    canvas_set_color(c, ColorWhite);
+    canvas_draw_box(c, x - 2, y - 2, w + 4, 9);
+    canvas_set_color(c, ColorBlack);
+    canvas_draw_frame(c, x - 2, y - 2, w + 4, 9);
+    text(c, t, x, y, 1);
+}
+
+static void draw_hud(Canvas* c, Game* g) {
+    char b[16];
+    snprintf(b, sizeof(b), "W%d", g->wave);
+    text(c, b, 0, 1, 1);
+    /* health */
+    spr(c, SPR_HEART, 5, 13, 1, false, false);
+    canvas_draw_frame(c, 19, 1, 26, 5);
+    int fill = g->maxhp > 0 ? g->hp * 24 / g->maxhp : 0;
+    if(fill > 0) canvas_draw_box(c, 20, 2, fill, 3);
+    snprintf(b, sizeof(b), "%d", g->hp);
+    text(c, b, 47, 1, 1);
+    /* the wave clock */
+    if(g->boss_wave)
+        snprintf(b, sizeof(b), "BOSS");
+    else
+        snprintf(b, sizeof(b), "%d", (g->wave_t + FPS - 1) / FPS);
+    text(c, b, 74 - text_w(b, 1) / 2, 1, 1);
+    /* souls */
+    snprintf(b, sizeof(b), "%d", g->souls);
+    int w = text_w(b, 1);
+    text(c, b, SCREEN_W - w, 1, 1);
+    spr(c, SPR_SOUL, 4, SCREEN_W - w - 5, 2, false, false);
+    /* the dash is ready when this little bar is full */
+    int dc = g->dash_cool > 0 ? (50 - g->dash_cool) * 9 / 50 : 9;
+    canvas_draw_box(c, 96, 3, dc, 1);
+    for(int x = 0; x < SCREEN_W; x += 2) canvas_draw_dot(c, x, 8);
+}
+
+static const char* const* enemy_sprite(const Game* g, const Enemy* e, int* rows) {
+    bool alt = ((g->tick >> 3) & 1) != 0;
+    switch(e->kind) {
+    case EnGhoul: *rows = 7; return alt ? SPR_GHOUL2 : SPR_GHOUL;
+    case EnBat: *rows = 5; return ((g->tick >> 2) & 1) ? SPR_BAT2 : SPR_BAT;
+    case EnEye: *rows = 7; return (e->cool < 15 && ((g->tick >> 1) & 1)) ? SPR_EYE2 : SPR_EYE;
+    case EnBrute: *rows = 9; return SPR_BRUTE;
+    default: *rows = 13; return SPR_BOSS;
+    }
+}
+
+static void draw_arena(Canvas* c, Game* g) {
+    int ox = g->shake > 0 ? (int)((g->tick & 1) ? 1 : -1) : 0;
+    /* spawn markers */
+    for(int i = 0; i < MAX_SPAWNS; i++)
+        if(g->sp[i].alive && ((g->sp[i].t >> 2) & 1)) spr(c, SPR_MARK, 5, g->sp[i].x + ox, g->sp[i].y, false, false);
+    /* souls */
+    for(int i = 0; i < MAX_SOULS; i++)
+        if(g->so[i].alive && ((g->tick + i) % 16 < 13)) spr(c, SPR_SOUL, 4, (int)g->so[i].x + ox, (int)g->so[i].y, false, false);
+    /* monsters */
+    for(int i = 0; i < MAX_ENEMIES; i++) {
+        Enemy* e = &g->en[i];
+        if(!e->alive) continue;
+        int rows, x = (int)e->x + ox, y = (int)e->y;
+        const char* const* s = enemy_sprite(g, e, &rows);
+        if(e->hit > 0)
+            spr_solid(c, s, rows, x, y);
+        else {
+            /* a light inside, so the outline monsters stay readable on top of things */
+            canvas_set_color(c, ColorWhite);
+            canvas_draw_box(c, x + 1, y + 1, e->w - 2, rows - 2);
+            canvas_set_color(c, ColorBlack);
+            spr(c, s, rows, x, y, g->px < e->x, false);
+        }
+        if(e->kind == EnBoss) {
+            /* the boss's health bar over the top of the arena */
+            canvas_draw_frame(c, 34, TOP, 60, 4);
+            canvas_draw_box(c, 35, TOP + 1, e->hp * 58 / e->maxhp, 2);
+        }
+    }
+    /* seeds and peas */
+    for(int i = 0; i < MAX_SEEDS; i++)
+        if(g->seeds[i].alive) spr(c, SPR_SEED, 3, (int)g->seeds[i].x + ox, (int)g->seeds[i].y, false, false);
+    for(int i = 0; i < MAX_PEAS; i++)
+        if(g->peas[i].alive) canvas_draw_box(c, (int)g->peas[i].x + ox, (int)g->peas[i].y, 2, 2);
+    /* puffs where monsters fell */
+    for(int i = 0; i < MAX_PUFFS; i++) {
+        Puff* p = &g->pf[i];
+        if(p->t <= 0) continue;
+        int r = 9 - p->t;
+        canvas_draw_dot(c, p->x - r + ox, p->y);
+        canvas_draw_dot(c, p->x + r + ox, p->y);
+        canvas_draw_dot(c, p->x + ox, p->y - r);
+        canvas_draw_dot(c, p->x + ox, p->y + r);
+        if(r > 2) {
+            canvas_draw_dot(c, p->x - r + 2 + ox, p->y - r + 2);
+            canvas_draw_dot(c, p->x + r - 2 + ox, p->y + r - 2);
+            canvas_draw_dot(c, p->x - r + 2 + ox, p->y + r - 2);
+            canvas_draw_dot(c, p->x + r - 2 + ox, p->y - r + 2);
+        }
+    }
+    /* the potato blinks while it can't be hurt; a dash leaves a trail */
+    if(g->inv == 0 || ((g->tick >> 1) & 1)) {
+        bool walking = g->up || g->down || g->left || g->right;
+        const char* const* s = (walking && ((g->tick >> 2) & 1)) ? SPR_POTATO2 : SPR_POTATO;
+        int x = (int)g->px + ox, y = (int)g->py;
+        canvas_set_color(c, ColorWhite);
+        canvas_draw_box(c, x - 1, y - 1, 9, 9);
+        canvas_set_color(c, ColorBlack);
+        spr(c, s, 7, x, y, g->fx < 0, false);
+        /* the pea gun points where it shoots */
+        canvas_draw_dot(c, x + 3 + (int)(g->fx * 5), y + 3 + (int)(g->fy * 5));
+        canvas_draw_dot(c, x + 3 + (int)(g->fx * 4), y + 3 + (int)(g->fy * 4));
+        if(g->dash > 0) {
+            canvas_draw_dot(c, x + 3 - (int)(g->fx * 7), y + 2);
+            canvas_draw_dot(c, x + 3 - (int)(g->fx * 9), y + 4);
+            canvas_draw_dot(c, x + 3 - (int)(g->fx * 11), y + 3);
+        }
+    }
+}
+
+static void draw_title(Canvas* c, Game* g) {
+    text_c(c, "SPUD", 2, 3);
+    text_c(c, "ARENA", 20, 2);
+    text_c(c, "A HARVEST OF HORROR", 33, 1);
+    /* the potato chased by a ghoul */
+    int t = (int)(g->tick % 200);
+    int x = t < 100 ? 10 + t : 210 - t;
+    spr(c, SPR_POTATO, 7, x, 42, t >= 100, false);
+    spr(c, SPR_GHOUL, 7, t < 100 ? x - 14 : x + 14, 42, t < 100, false);
+    char b[24];
+    if(g->best_wave > 0) {
+        snprintf(b, sizeof(b), "BEST: WAVE %d", g->best_wave);
+        text_c(c, b, 52, 1);
+    }
+    if((g->tick >> 4) & 1) text_c(c, "OK = START", 58, 1);
+}
+
+static void box_panel(Canvas* c, int x, int y, int w, int h) {
+    canvas_set_color(c, ColorWhite);
+    canvas_draw_box(c, x, y, w, h);
+    canvas_set_color(c, ColorBlack);
+    canvas_draw_frame(c, x, y, w, h);
+    canvas_draw_frame(c, x + 2, y + 2, w - 4, h - 4);
+}
+
+static void draw_shop(Canvas* c, Game* g) {
+    char b[32];
+    snprintf(b, sizeof(b), "WAVE %d DONE", g->wave);
+    text(c, b, 0, 1, 1);
+    snprintf(b, sizeof(b), "%d", g->souls);
+    int w = text_w(b, 1);
+    text(c, b, SCREEN_W - w, 1, 1);
+    spr(c, SPR_SOUL, 4, SCREEN_W - w - 5, 2, false, false);
+    for(int x = 0; x < SCREEN_W; x += 2) canvas_draw_dot(c, x, 8);
+    for(int i = 0; i < 3; i++) {
+        int x = 1 + i * 43, y = 11, u = g->offer[i];
+        bool on = (i == g->sel);
+        canvas_draw_frame(c, x, y, 40, 35);
+        if(on) {
+            canvas_draw_frame(c, x + 1, y + 1, 38, 33);
+            if((g->tick >> 3) & 1) {
+                canvas_draw_dot(c, x + 19, y - 2);
+                canvas_draw_box(c, x + 18, y - 3, 3, 1);
+            }
+        }
+        spr(c, ICONS[u], 9, x + 16, y + 3, false, false);
+        text(c, UP_NAME[u], x + (40 - text_w(UP_NAME[u], 1)) / 2, y + 14, 1);
+        if(g->sold[i]) {
+            text(c, g->lvl[u] >= UP_MAX[u] && !on ? "MAX" : "SOLD", x + (40 - text_w(g->lvl[u] >= UP_MAX[u] && !on ? "MAX" : "SOLD", 1)) / 2, y + 22, 1);
+        } else {
+            snprintf(b, sizeof(b), "LV%d", g->lvl[u] + 1);
+            text(c, b, x + (40 - text_w(b, 1)) / 2, y + 21, 1);
+            snprintf(b, sizeof(b), "%d", up_cost(g, u));
+            int tw = text_w(b, 1);
+            spr(c, SPR_SOUL, 4, x + (40 - tw - 5) / 2, y + 28, false, false);
+            text(c, b, x + (40 - tw - 5) / 2 + 5, y + 27, 1);
+            if(g->souls < up_cost(g, u) && on && ((g->tick >> 3) & 1)) canvas_draw_line(c, x + 4, y + 30, x + 35, y + 30);
+        }
+    }
+    text_c(c, UP_DESC[g->offer[g->sel]], 49, 1);
+    snprintf(b, sizeof(b), "^ REROLL %d", reroll_cost(g));
+    text(c, b, 0, 58, 1);
+    text(c, "v NEXT WAVE", SCREEN_W - text_w("v NEXT WAVE", 1), 58, 1);
+}
+
+static void draw_cb(Canvas* c, void* ctx) {
+    Game* g = ctx;
+    furi_mutex_acquire(g->mutex, FuriWaitForever);
+    canvas_clear(c);
+    canvas_set_color(c, ColorBlack);
+    char b[32];
+    switch(g->st) {
+    case StTitle:
+        draw_title(c, g);
+        break;
+    case StShop:
+        draw_shop(c, g);
+        break;
+    default:
+        draw_hud(c, g);
+        draw_arena(c, g);
+        if(g->msg_t > 0 && ((g->msg_t >> 2) & 1) && g->st == StPlay) text_rim(c, g->msg, 20);
+        if(g->st == StPause) {
+            box_panel(c, 22, 19, 84, 28);
+            text_c(c, "PAUSED", 24, 1);
+            text_c(c, "OK = GO ON", 32, 1);
+            text_c(c, "HOLD BACK = QUIT", 39, 1);
+        } else if(g->st == StOver || g->st == StWin) {
+            box_panel(c, 12, 12, 104, 44);
+            text_c(c, g->st == StWin ? "YOU SURVIVED!" : "MASHED!", 17, 1);
+            snprintf(b, sizeof(b), "WAVE %d   KILLS %d", g->wave, g->kills);
+            text_c(c, b, 26, 1);
+            snprintf(b, sizeof(b), "SOULS HARVESTED %d", g->harvested);
+            text_c(c, b, 33, 1);
+            if(g->new_best) {
+                if((g->tick >> 3) & 1) text_c(c, "NEW RECORD!", 41, 1);
+            } else {
+                snprintf(b, sizeof(b), "BEST WAVE %d", g->best_wave);
+                text_c(c, b, 41, 1);
+            }
+            text_c(c, "OK = AGAIN", 48, 1);
+        }
+        break;
+    }
+    furi_mutex_release(g->mutex);
+}
+
+/* ---------- callbacks ---------- */
+static void input_cb(InputEvent* e, void* ctx) {
+    FuriMessageQueue* q = ctx;
+    AppEvent ev = {.type = EvInput, .input = *e};
+    furi_message_queue_put(q, &ev, 0);
+}
+
+static void timer_cb(void* ctx) {
+    FuriMessageQueue* q = ctx;
+    AppEvent ev = {.type = EvTick};
+    furi_message_queue_put(q, &ev, 0);
+}
+
+static void set_held(Game* g, InputEvent* e) {
+    if(e->type != InputTypePress && e->type != InputTypeRelease) return;
+    bool on = (e->type == InputTypePress);
+    if(e->key == InputKeyUp) g->up = on;
+    if(e->key == InputKeyDown) g->down = on;
+    if(e->key == InputKeyLeft) g->left = on;
+    if(e->key == InputKeyRight) g->right = on;
+}
+
+/* returns false when the app should close */
+static bool handle_input(Game* g, InputEvent* e, NotificationApp* n) {
+    set_held(g, e);
+    if(e->key == InputKeyBack && e->type == InputTypeLong) return false;
+    if(e->type == InputTypePress) {
+        switch(g->st) {
+        case StTitle:
+            if(e->key == InputKeyOk) {
+                game_reset(g);
+                g->st = StPlay;
+                if(n) notification_message(n, &seq_start);
+            }
+            break;
+        case StPlay:
+            if(e->key == InputKeyOk) do_dash(g, n);
+            break;
+        case StPause:
+            if(e->key == InputKeyOk) g->st = g->back_to;
+            break;
+        case StShop:
+            if(e->key != InputKeyBack) shop_key(g, e->key, n);
+            break;
+        case StOver:
+        case StWin:
+            if(e->key == InputKeyOk && g->tick > 20) {
+                game_reset(g);
+                g->st = StPlay;
+                if(n) notification_message(n, &seq_start);
+            }
+            break;
+        }
+    } else if(e->type == InputTypeShort && e->key == InputKeyBack) {
+        if(g->st == StTitle)
+            return false;
+        else if(g->st == StPlay || g->st == StShop) {
+            g->back_to = g->st;
+            g->st = StPause;
+        } else if(g->st == StPause)
+            g->st = g->back_to;
+        else if(g->st == StOver || g->st == StWin)
+            g->st = StTitle;
+    }
+    return true;
+}
+
+/* ---------- main ---------- */
+int32_t spud_arena_app(void* p) {
+    UNUSED(p);
+    srand(furi_get_tick());
+
+    Game* g = malloc(sizeof(Game));
+    memset(g, 0, sizeof(Game));
+    g->mutex = furi_mutex_alloc(FuriMutexTypeNormal);
+    best_load(g);
+    game_reset(g);
+    g->st = StTitle;
+
+    FuriMessageQueue* q = furi_message_queue_alloc(8, sizeof(AppEvent));
+    ViewPort* vp = view_port_alloc();
+    view_port_draw_callback_set(vp, draw_cb, g);
+    view_port_input_callback_set(vp, input_cb, q);
+    Gui* gui = furi_record_open(RECORD_GUI);
+    gui_add_view_port(gui, vp, GuiLayerFullscreen);
+    NotificationApp* notif = furi_record_open(RECORD_NOTIFICATION);
+    notification_message(notif, &sequence_display_backlight_enforce_on);
+
+    FuriTimer* timer = furi_timer_alloc(timer_cb, FuriTimerTypePeriodic, q);
+    furi_timer_start(timer, furi_kernel_get_tick_frequency() / FPS);
+
+    bool running = true;
+    AppEvent ev;
+    while(running) {
+        if(furi_message_queue_get(q, &ev, FuriWaitForever) != FuriStatusOk) continue;
+        furi_mutex_acquire(g->mutex, FuriWaitForever);
+        if(ev.type == EvTick)
+            game_update(g, notif);
+        else
+            running = handle_input(g, &ev.input, notif);
+        furi_mutex_release(g->mutex);
+        view_port_update(vp);
+    }
+
+    furi_timer_stop(timer);
+    furi_timer_free(timer);
+    notification_message(notif, &sequence_display_backlight_enforce_auto);
+    furi_record_close(RECORD_NOTIFICATION);
+    gui_remove_view_port(gui, vp);
+    view_port_free(vp);
+    furi_record_close(RECORD_GUI);
+    furi_message_queue_free(q);
+    furi_mutex_free(g->mutex);
+    free(g);
+    return 0;
+}

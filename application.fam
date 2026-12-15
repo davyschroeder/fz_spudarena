@@ -1,0 +1,13 @@
+App(
+    appid="spud_arena",
+    name="Spud Arena",
+    apptype=FlipperAppType.EXTERNAL,
+    entry_point="spud_arena_app",
+    requires=["gui", "storage", "notification"],
+    stack_size=4 * 1024,
+    fap_category="Games",
+    fap_icon="spud_arena.png",
+    fap_author="Invict Game Studio",
+    fap_version="1.0",
+    fap_description="A Harvest of Horror: a potato with a pea gun survives twenty waves of monsters and buys upgrades with their souls.",
+)
