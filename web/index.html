@@ -149,13 +149,13 @@ a.fz-pick:hover{border-color:var(--line-strong);transform:translateY(-2px)}
       <div>
         <h2>How to play</h2>
         <ul class="fz-rules">
-          <li><canvas width="16" height="16" data-s="potato"></canvas><span>Walk with the D-pad. Your pea gun aims at the nearest monster and fires by itself. OK pauses the game and shows your weapons and upgrades.</span></li>
+          <li><canvas width="16" height="16" data-s="potato"></canvas><span>Before wave 1 you pick your weapon: the pea gun, carrots, onion rings, popcorn or beet bombs. Walk with the D-pad; your weapon aims at the nearest monster and fires by itself. OK pauses the game and shows your weapons, upgrades and level.</span></li>
           <li><canvas width="16" height="16" data-s="ghoul"></canvas><span>A blinking cross shows where a monster comes up. Ghouls walk at you, bats flutter, eyes spit seeds from a distance and brutes push through everything.</span></li>
-          <li><canvas width="16" height="16" data-s="soul"></canvas><span>Monsters drop souls. After each wave the shop opens: choose a card with the D-pad and buy it with OK. Too few souls? OK holds the card for the next shop. Reroll and Next wave are buttons at the bottom, so a wave only starts when you pick it.</span></li>
+          <li><canvas width="16" height="16" data-s="soul"></canvas><span>Monsters drop souls. Every soul you pick up is also XP: the line under the status bar fills up. Each level gives +1 max HP, and after the wave you choose one of three upgrades for free. Then the shop opens: choose a card with the D-pad and buy it with OK. Too few souls? The card still shows what it does, and OK holds it for the next shop. Reroll and Next wave are buttons at the bottom, so a wave only starts when you pick it.</span></li>
           <li><canvas width="16" height="16" data-s="boss"></canvas><span>Waves 10 and 20 belong to the Pumpkin King. Beat him twice and you've survived the harvest.</span></li>
         </ul>
         <p class="fz-note">Eleven upgrades: damage, fire rate, range, more peas, piercing peas, speed, health, regeneration, armour, a soul magnet and harvest, which gives you souls after every wave. Now and then the shop also has an item that changes more than one thing at once, some for the better and some for the worse. You start every wave with full health.</p>
-        <p class="fz-note">The shop also sells four more weapons that fire by themselves: carrots that go through everything, onion rings that circle around you, popcorn that bursts in all directions and beet bombs that blast everything around them. Buy one again to level it up.</p>
+        <p class="fz-note">The shop also sells the weapons you didn't pick, and they all fire by themselves: the pea gun, carrots that go through everything, onion rings that circle around you, popcorn that bursts in all directions and beet bombs that blast everything around them. Buy one again to level it up.</p>
       </div>
       <div>
         <h2>On your real Flipper</h2>
@@ -239,6 +239,7 @@ const ICONS=[
  ["XXXXXXXXX","X.......X","X.XXXXX.X","X.XXXXX.X","X.XXXXX.X",".X.XXX.X.",".X.XXX.X.","..X...X..","...XXX..."],
  ["XXX...XXX","XXX...XXX","X.X...X.X","X.X...X.X","X.X...X.X","X..X.X..X",".X..X..X.","..X...X..","...XXX..."],
  ["....X....","...XXX...","....X....","..X.X.X..","...XXX...","..X.X.X..","...XXX...","....X....","....X...."],
+ ["....XX...","...X.....","..XXXXX..",".XXXXXXX.",".XX.XXXX.",".XXXXXXX.",".XXXXXXX.","..XXXXX..","........."],
  [".......X.","......X.X",".....XXX.","....XXX..","...XXX...","..XXX....",".XXX.....",".XX......","X........"],
  ["...XXX...",".XX...XX.",".X.XXX.X.","X.X...X.X","X.X...X.X","X.X...X.X",".X.XXX.X.",".XX...XX.","...XXX..."],
  ["...X.X...","..XXXXX..",".XX.X.XX.","..XXXXX..",".XX.X.XX.","..XXXXX..",".XX.X.XX.","..XXXXX..","...X.X..."],
@@ -256,14 +257,14 @@ const FONT={A:".X.X.XXXXX.XX.X",B:"XX.X.XXX.X.XXX.",C:".XXX..X..X...XX",D:"XX.X.
 
 const EnGhoul=0,EnBat=1,EnEye=2,EnBrute=3,EnBoss=4;
 /* then four weapons (level 0 means you don't have it yet) and six items you can buy once */
-const UpDamage=0,UpRate=1,UpRange=2,UpMulti=3,UpPierce=4,UpSpeed=5,UpHealth=6,UpRegen=7,UpArmor=8,UpMagnet=9,UpHarvest=10,WpCarrot=11,WpOnion=12,WpCorn=13,WpBeet=14,
- ItMasher=15,ItFryer=16,ItPeeler=17,ItSpudnik=18,ItCompost=19,ItPotLid=20,UP_COUNT=21,FIRST_WEAPON=WpCarrot,FIRST_ITEM=ItMasher;
+const UpDamage=0,UpRate=1,UpRange=2,UpMulti=3,UpPierce=4,UpSpeed=5,UpHealth=6,UpRegen=7,UpArmor=8,UpMagnet=9,UpHarvest=10,WpPea=11,WpCarrot=12,WpOnion=13,WpCorn=14,WpBeet=15,
+ ItMasher=16,ItFryer=17,ItPeeler=18,ItSpudnik=19,ItCompost=20,ItPotLid=21,UP_COUNT=22,FIRST_WEAPON=WpPea,FIRST_ITEM=ItMasher,WEAPONS=5;
 const IS_WEAPON=u=>u>=FIRST_WEAPON&&u<FIRST_ITEM;
 const ShPea=0,ShCarrot=1,ShCorn=2,ShBomb=3;
-const UP_NAME=["DAMAGE","RATE","RANGE","MULTI","PIERCE","SPEED","HEALTH","REGEN","ARMOR","MAGNET","HARVEST","CARROT","ONION","CORN","BEET","MASHER","FRYER","PEELER","SPUDNIK","COMPOST","POT LID"];
-const UP_DESC=["+1 DAMAGE PER PEA","SHOOT FASTER","SHOOT FARTHER","ONE MORE PEA PER SHOT","PEAS GO THROUGH ONE MORE","WALK FASTER","+3 MAX HP","HEAL OVER TIME","TAKE LESS DAMAGE","PULL SOULS FROM FARTHER","MORE SOULS AFTER EVERY WAVE","THROWS CARROTS THAT PIERCE ALL","ONION RINGS CIRCLE AROUND YOU","POPCORN BURSTS ALL AROUND","LOBS BEET BOMBS THAT BLAST","","","","","",""];
-const UP_COST=[6,6,4,12,9,5,5,7,8,4,8,10,9,9,12,9,9,9,8,8,8];
-const UP_MAX=[6,5,4,3,3,4,5,4,3,3,5,3,3,3,3,1,1,1,1,1,1];
+const UP_NAME=["DAMAGE","RATE","RANGE","MULTI","PIERCE","SPEED","HEALTH","REGEN","ARMOR","MAGNET","HARVEST","PEA GUN","CARROT","ONION","CORN","BEET","MASHER","FRYER","PEELER","SPUDNIK","COMPOST","POT LID"];
+const UP_DESC=["+1 DAMAGE PER PEA","SHOOT FASTER","SHOOT FARTHER","ONE MORE PEA PER SHOT","PEAS GO THROUGH ONE MORE","WALK FASTER","+3 MAX HP","HEAL OVER TIME","TAKE LESS DAMAGE","PULL SOULS FROM FARTHER","MORE SOULS AFTER EVERY WAVE","SHOOTS PEAS AT THE NEAREST","THROWS CARROTS THAT PIERCE ALL","ONION RINGS CIRCLE AROUND YOU","POPCORN BURSTS ALL AROUND","LOBS BEET BOMBS THAT BLAST","","","","","",""];
+const UP_COST=[6,6,4,12,9,5,5,7,8,4,8,9,10,9,9,12,9,9,9,8,8,8];
+const UP_MAX=[6,5,4,3,3,4,5,4,3,3,5,3,3,3,3,3,1,1,1,1,1,1];
 /* what each item changes: an upgrade and how many levels up or down; for Health it's max health itself,
    for Harvest the souls per wave */
 const ITEM_FX=[
@@ -312,14 +313,18 @@ const S={
 /* ---------- the game, as in spud_arena.c ---------- */
 const g={st:'title',back_to:'play',tick:0,px:0,py:0,fx:1,fy:0,hp:0,maxhp:12,inv:0,gun_cool:0,regen_t:0,soul_snd:0,up:false,down:false,left:false,right:false,
  wave:0,wave_t:0,spawn_t:0,souls:0,harvested:0,kills:0,best_wave:0,best_kills:0,msg_t:0,shake:0,boss_wave:false,boss_out:false,new_best:false,msg:'',
- lvl:new Array(UP_COUNT).fill(0),offer:[0,0,0],sold:[false,false,false],held:[false,false,false],sel:0,rerolls:0,shop_lock:0,harvest:0,last_harvest:0,bonus:new Array(UP_COUNT).fill(0),en:[],peas:[],seeds:[],so:[],sp:[],pf:[],bm:[],wcool:[0,0,0,0]};
+ lvl:new Array(UP_COUNT).fill(0),offer:[0,0,0],sold:[false,false,false],held:[false,false,false],sel:0,rerolls:0,shop_lock:0,pick:0,xp:0,plevel:0,lv_ups:0,lv_offer:[0,0,0],harvest:0,last_harvest:0,bonus:new Array(UP_COUNT).fill(0),en:[],peas:[],seeds:[],so:[],sp:[],pf:[],bm:[],wcool:[0,0,0,0]};
 const mk=(n,f)=>Array.from({length:n},f);
 function say(m){g.msg=m.slice(0,23);g.msg_t=50}
 
 /* an upgrade's level with what the items add or take away; can go below zero */
 const eff=k=>g.lvl[k]+g.bonus[k];
 const at_least=(v,lo)=>v<lo?lo:v;
-const pea_damage=()=>at_least(3+eff(UpDamage),1);
+/* XP needed for the next level */
+const xp_need=()=>12+12*g.plevel;
+/* souls into the pocket; they count as XP too. Every level: +1 max HP and a free upgrade after the wave */
+function gain_souls(v){g.souls+=v;g.harvested+=v;g.xp+=v;while(g.xp>=xp_need()){g.xp-=xp_need();g.plevel++;g.lv_ups++;g.maxhp++;g.hp++}}
+const pea_damage=()=>at_least(3+(g.lvl[WpPea]>1?g.lvl[WpPea]-1:0)+eff(UpDamage),1);
 const fire_delay=()=>at_least(16-2*eff(UpRate),4);
 const gun_range=()=>at_least(46+12*eff(UpRange),24);
 const walk_speed=()=>{const v=Math.fround(0.95+0.12*eff(UpSpeed));return v<0.5?0.5:v};
@@ -350,10 +355,10 @@ function start_wave(){
 }
 function game_reset(){
  g.wave=0;g.souls=0;g.harvested=0;g.kills=0;g.maxhp=12;g.soul_snd=0;g.gun_cool=10;g.regen_t=0;g.fx=1;g.fy=0;g.shake=0;g.new_best=false;
- g.lvl.fill(0);g.held=[false,false,false];g.harvest=0;g.last_harvest=0;g.bonus.fill(0);start_wave();
+ g.lvl.fill(0);g.held=[false,false,false];g.harvest=0;g.last_harvest=0;g.bonus.fill(0);g.xp=0;g.plevel=0;g.lv_ups=0;start_wave();
 }
 function puff(x,y){for(const p of g.pf)if(p.t<=0){p.x=x;p.y=y;p.t=8;return}}
-function drop_soul(x,y,value){for(const s of g.so)if(!s.alive){s.alive=true;s.x=x;s.y=y;s.value=value;return}g.souls+=value;g.harvested+=value}
+function drop_soul(x,y,value){for(const s of g.so)if(!s.alive){s.alive=true;s.x=x;s.y=y;s.value=value;return}gain_souls(value)}
 function enemy_init(e,k,x,y){
  const base_hp=[4,3,6,14,150];
  Object.assign(e,{x,y,vx:0,vy:0,hp:0,maxhp:0,cool:0,hit:0,orb:0,w:0,h:0,kind:k,alive:true});
@@ -386,6 +391,8 @@ function hurt(dmg){
  dmg-=eff(UpArmor);if(dmg<1)dmg=1;
  g.hp-=dmg;g.inv=40;g.shake=6;S.hurt();
 }
+/* an upgrade that does nothing for the weapons you have: Multi is for peas, Pierce for peas and popcorn */
+const useless=k=>k===UpMulti?g.lvl[WpPea]===0:k===UpPierce?g.lvl[WpPea]===0&&g.lvl[WpCorn]===0:false;
 /* is upgrade k already on another card (one that's held, or one rolled before card i)? */
 function on_other_card(i,k){for(let j=0;j<3;j++)if(j!==i&&(g.held[j]||j<i)&&g.offer[j]===k)return true;return false}
 function roll_offers(){
@@ -395,7 +402,8 @@ function roll_offers(){
   for(let t=0;t<50;t++){
    /* mostly upgrades, now and then a weapon, less often an item */
    const r=rndi(100);
-   k=r<18?FIRST_ITEM+rndi(6):r<38?FIRST_WEAPON+rndi(4):rndi(FIRST_WEAPON);
+   k=r<18?FIRST_ITEM+rndi(6):r<38?FIRST_WEAPON+rndi(WEAPONS):rndi(FIRST_WEAPON);
+   if(useless(k))continue;
    if(!on_other_card(i,k)&&g.lvl[k]<UP_MAX[k])break;
   }
   g.offer[i]=k;g.sold[i]=on_other_card(i,k)||g.lvl[k]>=UP_MAX[k];
@@ -404,14 +412,30 @@ function roll_offers(){
 function record(){if(g.wave>g.best_wave||(g.wave===g.best_wave&&g.kills>g.best_kills)){g.best_wave=g.wave;g.best_kills=g.kills;g.new_best=true;best_save()}}
 function end_wave(){
  /* the souls still on the floor are harvested too */
- for(const s of g.so)if(s.alive){g.souls+=s.value;g.harvested+=s.value}
+ for(const s of g.so)if(s.alive)gain_souls(s.value)
  clear_field();
  /* Harvest: souls for every wave you survive, and the harvest grows a little each time */
  g.last_harvest=g.harvest;g.souls+=g.harvest;g.harvested+=g.harvest;
  if(g.harvest>0)g.harvest+=idiv(g.harvest,10)>1?idiv(g.harvest,10):1;
  if(g.wave>=LAST_WAVE){g.st='win';g.tick=0;record();S.win();return}
- /* keys still held from the wave can't buy or start anything */
- g.st='shop';g.sel=0;g.rerolls=0;g.shop_lock=20;roll_offers();S.clear();
+ S.clear();
+ if(g.lv_ups>0)open_level();else open_shop();
+}
+/* keys still held from the wave can't buy or start anything */
+function open_shop(){g.st='shop';g.sel=0;g.rerolls=0;g.shop_lock=20;roll_offers()}
+/* a level up: three different upgrades to choose one from, for free */
+function open_level(){
+ g.st='level';g.sel=1;g.shop_lock=20;
+ for(let i=0;i<3;i++){
+  let k=0;
+  for(let t=0;t<60;t++){
+   k=rndi(FIRST_WEAPON);
+   if(useless(k))continue;
+   let dup=false;for(let j=0;j<i;j++)if(g.lv_offer[j]===k)dup=true;
+   if(!dup&&g.lvl[k]<UP_MAX[k])break;
+  }
+  g.lv_offer[i]=k;
+ }
 }
 function game_over(){g.st='over';g.tick=0;record();S.over()}
 function kill_enemy(e){
@@ -469,6 +493,7 @@ function blast(x,y,r,dmg){
 }
 /* the pea gun aims at the nearest monster in range and fires by itself */
 function shoot(){
+ if(g.lvl[WpPea]===0)return; /* you started with another weapon and haven't bought the pea gun */
  if(g.gun_cool>0){g.gun_cool--;return}
  const cx=g.px+3,cy=g.py+3,r=gun_range();let best=r*r,tgt=null;
  for(const e of g.en){if(!e.alive)continue;const dx=e.x+e.w/2-cx,dy=e.y+e.h/2-cy,d=dx*dx+dy*dy;if(d<best){best=d;tgt=e}}
@@ -523,7 +548,7 @@ function game_update(){
  g.tick++;
  if(g.msg_t>0)g.msg_t--;
  for(const p of g.pf)if(p.t>0)p.t--;
- if(g.st==='shop'&&g.shop_lock>0)g.shop_lock--;
+ if((g.st==='shop'||g.st==='level')&&g.shop_lock>0)g.shop_lock--;
  if(g.st!=='play')return;
  if(g.shake>0)g.shake--;
  if(g.soul_snd>0)g.soul_snd--;
@@ -588,11 +613,28 @@ function game_update(){
  for(const s of g.so){
   if(!s.alive)continue;
   const dx=g.px+2-s.x,dy=g.py+2-s.y,d=Math.sqrt(dx*dx+dy*dy);
-  if(d<4){s.alive=false;g.souls+=s.value;g.harvested+=s.value;if(g.soul_snd===0){S.soul();g.soul_snd=6}}
+  if(d<4){s.alive=false;gain_souls(s.value);if(g.soul_snd===0){S.soul();g.soul_snd=6}}
   else if(d<mr){s.x+=dx/d*1.6;s.y+=dy/d*1.6}
  }
  if(g.hp<=0){g.hp=0;game_over();return}
  if(g.boss_wave&&g.boss_out&&!boss_alive){for(const e of g.en)if(e.alive)kill_enemy(e);if(g.wave<LAST_WAVE)S.bossdown();end_wave()}
+}
+/* what buying or getting an upgrade, weapon or item does */
+function apply_up(u){
+ g.lvl[u]++;if(u===UpHealth)g.maxhp+=3;if(u===UpHarvest)g.harvest+=4;
+ if(u>=FIRST_ITEM)for(const [st,am] of ITEM_FX[u-FIRST_ITEM]){
+  if(st===UpHealth){g.maxhp=at_least(g.maxhp+am,3);if(g.hp>g.maxhp)g.hp=g.maxhp}
+  else if(st===UpHarvest)g.harvest=at_least(g.harvest+am,0);
+  else g.bonus[st]+=am;
+ }
+}
+/* a level up: Left/Right choose one of the three cards, OK takes it */
+function level_key(k){
+ if(g.shop_lock>0)return;
+ if(k==='left'||k==='right'){g.sel=(g.sel+(k==='right'?1:2))%3;S.move();return}
+ if(k!=='ok')return;
+ apply_up(g.lv_offer[g.sel]);g.lv_ups--;S.buy();
+ if(g.lv_ups>0)open_level();else open_shop();
 }
 /* the shop: three cards on top, Reroll and Next wave below; OK buys or confirms */
 function shop_key(k){
@@ -607,12 +649,7 @@ function shop_key(k){
   if(g.sold[g.sel]){S.nope();return}
   /* not enough souls: hold the card for the next shop, or let it go again */
   if(g.souls<c){g.held[g.sel]=!g.held[g.sel];if(g.held[g.sel])S.hold();else S.unhold();return}
-  g.souls-=c;g.lvl[u]++;if(u===UpHealth)g.maxhp+=3;if(u===UpHarvest)g.harvest+=4;
-  if(u>=FIRST_ITEM)for(const [st,am] of ITEM_FX[u-FIRST_ITEM]){
-   if(st===UpHealth){g.maxhp=at_least(g.maxhp+am,3);if(g.hp>g.maxhp)g.hp=g.maxhp}
-   else if(st===UpHarvest)g.harvest=at_least(g.harvest+am,0);
-   else g.bonus[st]+=am;
-  }
+  g.souls-=c;apply_up(u);
   g.sold[g.sel]=true;g.held[g.sel]=false;
   if(IS_WEAPON(u))S.weapon();else S.buy();
  }else if(g.sel===3){
@@ -650,7 +687,9 @@ function draw_hud(){
  const b=g.boss_wave?'BOSS':String(idiv(g.wave_t+FPS-1,FPS));
  text(b,74-idiv(text_w(b,1),2),1,1);
  const sl=String(g.souls),w=text_w(sl,1);text(sl,SCREEN_W-w,1,1);spr(SPR_SOUL,SCREEN_W-w-5,2,false);
- for(let x=0;x<SCREEN_W;x+=2)dot(x,8);
+ /* XP: the dotted line under the status bar fills up solid towards the next level */
+ const xpw=idiv(g.xp*SCREEN_W,xp_need());if(xpw>0)hline(0,8,xpw-1);
+ for(let x=xpw;x<SCREEN_W;x+=2)dot(x,8);
 }
 function enemy_sprite(e){
  const alt=((g.tick>>3)&1)!==0;
@@ -725,6 +764,38 @@ function draw_title(){
  if(g.best_wave>0)text_c('BEST: WAVE '+g.best_wave,52,1);
  if((g.tick>>4)&1)text_c('OK = START',58,1);
 }
+/* a level up: three free upgrades, you take one */
+function draw_level(){
+ text('LEVEL UP! LV '+(g.plevel-g.lv_ups+1)+'  +1 HP',0,1,1);
+ if(g.lv_ups>1){const b=g.lv_ups+' LEFT';text(b,SCREEN_W-text_w(b,1),1,1)}
+ for(let x=0;x<SCREEN_W;x+=2)dot(x,8);
+ for(let i=0;i<3;i++){
+  const x=1+i*43,y=11,u=g.lv_offer[i],on=i===g.sel&&g.shop_lock===0;
+  frame(x,y,40,35);
+  if(on){frame(x+1,y+1,38,33);if((g.tick>>3)&1){dot(x+19,y-2);boxf(x+18,y-3,3,1)}}
+  spr(ICONS[u],x+16,y+3,false);
+  text(UP_NAME[u],x+idiv(40-text_w(UP_NAME[u],1),2),y+14,1);
+  const lv='LV'+(g.lvl[u]+1);text(lv,x+idiv(40-text_w(lv,1),2),y+21,1);
+  text('FREE',x+idiv(40-text_w('FREE',1),2),y+27,1);
+ }
+ text_c(UP_DESC[g.lv_offer[g.sel]],47,1);
+ boxf(1,54,126,10);set_color(0);text_c('OK = TAKE IT',56,1);set_color(1);
+}
+/* before wave 1: pick the weapon you start with */
+function draw_pick(){
+ text_c('PICK YOUR WEAPON',1,1);
+ for(let x=0;x<SCREEN_W;x+=2)dot(x,8);
+ for(let i=0;i<WEAPONS;i++){
+  const x=2+i*25,y=12;
+  frame(x,y,23,15);
+  if(i===g.pick){frame(x+1,y+1,21,13);if((g.tick>>3)&1){dot(x+11,y-2);boxf(x+10,y-3,3,1)}}
+  spr(ICONS[FIRST_WEAPON+i],x+7,y+3,false);
+ }
+ text_c(UP_NAME[FIRST_WEAPON+g.pick],32,1);
+ text_c(UP_DESC[FIRST_WEAPON+g.pick],40,1);
+ text_c('THE OTHERS CAN COME LATER',48,1);
+ if((g.tick>>4)&1)text_c('OK = START WAVE 1',58,1);
+}
 function box_panel(x,y,w,h){set_color(0);boxf(x,y,w,h);set_color(1);frame(x,y,w,h);frame(x+2,y+2,w-4,h-4)}
 function draw_shop(){
  text(g.last_harvest>0?'W'+g.wave+' DONE  HARVEST +'+g.last_harvest:'WAVE '+g.wave+' DONE',0,1,1);
@@ -745,7 +816,8 @@ function draw_shop(){
    if(g.souls<up_cost(u)&&on&&((g.tick>>3)&1))hline(x+4,y+30,x+35);
   }
  }
- if(g.sel<3&&!g.sold[g.sel]&&g.souls<up_cost(g.offer[g.sel]))text_c(g.held[g.sel]?'HELD - OK = LET GO':'TOO FEW SOULS - OK = HOLD',47,1);
+ /* a card you can't pay yet: what it does and the souls line take turns */
+ if(g.sel<3&&!g.sold[g.sel]&&g.souls<up_cost(g.offer[g.sel])&&((g.tick>>5)&1))text_c(g.held[g.sel]?'HELD - OK = LET GO':'TOO FEW SOULS - OK = HOLD',47,1);
  else if(g.sel<3)text_c(card_text(g.offer[g.sel]),47,1);
  else if(g.sel===3)text_c('ROLL THREE NEW CARDS',47,1);
  else text_c('START WAVE '+(g.wave+1),47,1);
@@ -773,22 +845,23 @@ function draw_stats(){
  text('PAUSED  WAVE '+g.wave,0,1,1);
  const sl=String(g.souls),w=text_w(sl,1);text(sl,SCREEN_W-w,1,1);spr(SPR_SOUL,SCREEN_W-w-5,2,false);
  for(let x=0;x<SCREEN_W;x+=2)dot(x,8);
- text('HP '+g.hp+'/'+g.maxhp+'  KILLS '+g.kills,0,11,1);
+ text('HP '+g.hp+'/'+g.maxhp+'  LV '+g.plevel+'  KILLS '+g.kills,0,11,1);
  /* the weapons you bought, then the upgrades, then the items: three columns */
  let n=0;
  for(let k=0;k<UP_COUNT;k++){
-  const u=k<4?FIRST_WEAPON+k:(k<FIRST_WEAPON+4?k-4:k);
+  const u=k<WEAPONS?FIRST_WEAPON+k:(k<FIRST_WEAPON+WEAPONS?k-WEAPONS:k);
   if(g.lvl[u]===0)continue;
   text(u>=FIRST_ITEM?UP_NAME[u]:UP_NAME[u]+' '+g.lvl[u],(n%3)*43,17+idiv(n,3)*6,1);
   n++;
  }
- if(n===0)text('ONLY THE PEA GUN SO FAR',0,17,1);
  text_c('OK OR ESC = GO ON',59,1);
 }
 function draw(){
  FB.fill(0);set_color(1);
  switch(g.st){
  case 'title':draw_title();break;
+ case 'pick':draw_pick();break;
+ case 'level':draw_level();break;
  case 'shop':draw_shop();break;
  case 'pause':draw_stats();break;
  default:
@@ -811,14 +884,21 @@ function handle(k,type){
  if(type==='press'||type==='release'){const on=type==='press';if(k==='up')g.up=on;if(k==='down')g.down=on;if(k==='left')g.left=on;if(k==='right')g.right=on}
  if(type==='press'){
   switch(g.st){
-  case 'title':if(k==='ok'){game_reset();g.st='play';S.start()}break;
+  case 'title':if(k==='ok'){game_reset();g.st='pick';S.move()}break;
+  case 'pick':
+   if(k==='left'||k==='right'){g.pick=(g.pick+(k==='right'?1:WEAPONS-1))%WEAPONS;S.move()}
+   /* show WAVE 1 now, not while you were choosing */
+   if(k==='ok'){g.lvl[FIRST_WEAPON+g.pick]=1;g.msg_t=50;g.st='play';S.start()}
+   break;
+  case 'level':if(k!=='back')level_key(k);break;
   case 'play':if(k==='ok'){g.back_to='play';g.st='pause';S.pause()}break;
   case 'pause':if(k==='ok'){g.st=g.back_to;S.resume()}break;
   case 'shop':if(k!=='back')shop_key(k);break;
-  case 'over':case 'win':if(k==='ok'&&g.tick>20){game_reset();g.st='play';S.start()}break;
+  case 'over':case 'win':if(k==='ok'&&g.tick>20){game_reset();g.st='pick';S.move()}break;
   }
  }else if(type==='short'&&k==='back'){
-  if(g.st==='play'||g.st==='shop'){g.back_to=g.st;g.st='pause';S.pause()}
+  if(g.st==='pick')g.st='title';
+  else if(g.st==='play'||g.st==='shop'||g.st==='level'){g.back_to=g.st;g.st='pause';S.pause()}
   else if(g.st==='pause'){g.st=g.back_to;S.resume()}
   else if(g.st==='over'||g.st==='win')g.st='title';
  }

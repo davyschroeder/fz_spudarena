@@ -1,19 +1,21 @@
 # Spud Arena
 
-*A Harvest of Horror*, now on the Flipper Zero. You are a potato with a pea gun, and later carrots, onion rings, popcorn and beet bombs. Survive twenty waves of monsters, harvest their souls and spend them on upgrades between the waves. The Flipper version of the [SNES homebrew Spud Arena](https://davyschroeder.nl/spud-arena.html), made for a 1-bit screen of 128 by 64 pixels.
+*A Harvest of Horror*, now on the Flipper Zero. You are a potato with a weapon of your choice: a pea gun, carrots, onion rings, popcorn or beet bombs. Survive twenty waves of monsters, harvest their souls and spend them on upgrades between the waves. The Flipper version of the [SNES homebrew Spud Arena](https://davyschroeder.nl/spud-arena.html), made for a 1-bit screen of 128 by 64 pixels.
 
-<img src="screenshots/title.png" alt="The title screen: SPUD ARENA, A HARVEST OF HORROR, and a potato chased by a ghoul" width="384">
+<img src="screenshots/title.png" alt="The title screen: SPUD ARENA, A HARVEST OF HORROR, and a potato chased by a ghoul" width="384"> <img src="screenshots/pick.png" alt="Pick your weapon: the pea gun, carrots, onion rings, popcorn and beet bombs, with the pea gun chosen" width="384">
 
 **Play it in your browser:** [davyschroeder.nl/spud-arena-flipper.html](https://davyschroeder.nl/spud-arena-flipper.html)
 
 ## How to play
 
-- Walk with the D-pad. The pea gun aims at the nearest monster and fires by itself, so all you do is move and stay alive.
-- OK pauses the game and shows how you're doing: health, kills, and every weapon and upgrade you have with its level.
+- Before wave 1 you pick the weapon you start with: the pea gun, carrots, onion rings, popcorn or beet bombs. Left and Right choose, OK starts. The others can turn up in the shop later.
+- Walk with the D-pad. Your weapons aim at the nearest monster and fire by themselves, so all you do is move and stay alive.
+- OK pauses the game and shows how you're doing: health, your level, kills, and every weapon and upgrade you have with its level.
 - A blinking cross shows where a monster is about to come up. Ghouls walk straight at you, bats flutter, from wave 5 eyes keep their distance and spit seeds, and from wave 9 brutes push through everything.
 - Every monster drops a soul. Walk close and it flies to you; at the end of a wave the souls still lying around are yours too.
+- Every soul is also XP: the dotted line under the status bar fills up solid. A full line is a level: +1 max health right away, and after the wave you choose one of three upgrades for free, before the shop opens. The next level takes a little more XP each time.
 - A wave lasts as long as the clock at the top, and it beeps for the last three seconds. After it the shop opens: three cards on top, and the buttons Reroll (new cards for a few souls) and Next wave below. Choose with the D-pad and press OK to buy or to confirm, so a wave never starts by accident. For the first moment the shop ignores the keys, in case you're still holding one from the wave. You start every wave with full health.
-- Too few souls for a card? Press OK on it to hold it: a little lock shows, and the card stays through rerolls and in the next shop until you buy it or press OK again to let it go.
+- Too few souls for a card? The line under the cards switches between what the card does and TOO FEW SOULS. Press OK on it to hold it: a little lock shows, and the card stays through rerolls and in the next shop until you buy it or press OK again to let it go.
 - Waves 10 and 20 are boss waves: the Pumpkin King shoots rings of seeds and calls in ghouls. The wave ends when he falls. Beat wave 20 and you've survived the harvest.
 
 | Upgrade | What it does |
@@ -30,10 +32,11 @@
 | Magnet | pull souls from farther away |
 | Harvest | more souls after every wave you survive; the harvest grows a little each wave |
 
-Besides the pea gun the shop sells four more weapons. They fire by themselves too, and you can own all of them at once. Buying one again raises its level, up to 3: more damage and shorter waits. The Damage and Rate upgrades make every weapon stronger.
+The shop also sells the weapons you don't have yet. They fire by themselves too, and you can own all of them at once. Buying one again raises its level, up to 3: more damage and shorter waits. The Damage and Rate upgrades make every weapon stronger. Multi only turns up once you have the pea gun, and Pierce once you have the pea gun or popcorn.
 
 | Weapon | What it does |
 |---|---|
+| Pea gun | shoots peas at the nearest monster; Multi, Pierce and Range work on it (+1 pea damage per level) |
 | Carrot | throws a slow carrot at the nearest monster that goes through everything on its way |
 | Onion | onion rings circle around you and hurt every monster they touch (one ring per level) |
 | Corn | popcorn bursts in all directions when monsters come close (more kernels per level) |
@@ -58,6 +61,8 @@ The shop now and then also has an item. You can buy each item once, and each one
 | Quit | Back on the title screen, or hold Back | |
 
 <img src="screenshots/wave.png" alt="Wave 16: the potato among ghouls, bats and an eye, with peas flying and a cloud where a monster fell" width="384"> <img src="screenshots/shop.png" alt="The shop after wave 7: three cards with their prices in souls, and the buttons Reroll and Next wave below" width="384">
+
+<img src="screenshots/level.png" alt="Level up: three free upgrades to choose one from, and +1 max health" width="384">
 
 <img src="screenshots/boss.png" alt="Wave 10: the Pumpkin King with his health bar at the top of the arena" width="384"> <img src="screenshots/pause.png" alt="The pause screen: health, kills, and the pea gun, weapons and upgrades you have with their levels" width="384">
 
@@ -91,6 +96,7 @@ After that the game is also listed under Apps → Games. Your best run is kept o
 Every push to `main` is built with ufbt on GitHub for the official firmware, so the code compiles. It has not been played on a real Flipper yet: if something is off, please open an issue. What has been tested besides the build:
 
 - The C version was run on a PC against a small stand-in for the Flipper API, with strict warnings and with address and undefined-behaviour checks on, by a script player for hundreds of games. Those games were also used to set the numbers: how fast monsters come, how tough they get and what upgrades cost.
+- 1.3 (weapon choice and levels): the C version ran 300 games against the stand-in with undefined-behaviour and bounds checks, without errors. The script player, which only walks in circles, used to survive all twenty waves in about 1 of 50 games; with levels (about 8 per game) it now does so in about half, mostly with the pea gun, carrots or beet bombs. Onion rings and popcorn are the harder start. The pick screen is the same pixel for pixel in both versions.
 - The C version and the browser version were run side by side with the same script and the same random numbers, twice for 6,000 frames: once with only the pea gun and once with all four extra weapons. 5,877 and 5,813 of the screens were the same pixel for pixel, and the game state (wave, health, souls) stayed the same all the way. Now and then a sprite lands one pixel apart, because the Flipper calculates with 32-bit numbers and the browser with 64-bit ones.
 
 ## Files
