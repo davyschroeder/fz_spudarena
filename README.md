@@ -2,21 +2,30 @@
 
 *A Harvest of Horror*, now on the Flipper Zero. You are a potato with a weapon of your choice: a pea gun, carrots, onion rings, popcorn or beet bombs. Survive twenty waves of monsters, harvest their souls and spend them on upgrades between the waves. The Flipper version of the [SNES homebrew Spud Arena](https://davyschroeder.nl/spud-arena.html), made for a 1-bit screen of 128 by 64 pixels.
 
-<img src="screenshots/title.png" alt="The title screen: SPUD ARENA, A HARVEST OF HORROR, and a potato chased by a ghoul" width="384"> <img src="screenshots/pick.png" alt="Pick your weapon: the pea gun, carrots, onion rings, popcorn and beet bombs, with the pea gun chosen" width="384">
+<img src="screenshots/title.png" alt="The title screen: SPUD ARENA, A HARVEST OF HORROR, and a potato chased by a ghoul" width="384"> <img src="screenshots/char.png" alt="Pick your potato: six characters in two rows, with the chosen one's strength and weakness" width="384"> <img src="screenshots/pick.png" alt="Pick your weapon: the pea gun, carrots, onion rings, popcorn and beet bombs, with the pea gun chosen" width="384">
 
 **Play it in your browser:** [davyschroeder.nl/spud-arena-flipper.html](https://davyschroeder.nl/spud-arena-flipper.html)
 
 ## How to play
 
-- Before wave 1 you pick the weapon you start with: the pea gun, carrots, onion rings, popcorn or beet bombs. Left and Right choose, OK starts. The others can turn up in the shop later.
+- First you pick your potato (see the table below), then the weapon you start with: the pea gun, carrots, onion rings, popcorn or beet bombs. Left and Right choose, OK starts. The others can turn up in the shop later.
 - Walk with the D-pad. Your weapons aim at the nearest monster and fire by themselves, so all you do is move and stay alive.
 - OK pauses the game and shows how you're doing: health, your level, kills, and every weapon and upgrade you have with its level.
-- A blinking cross shows where a monster is about to come up. Ghouls walk straight at you, bats flutter, from wave 5 eyes keep their distance and spit seeds, and from wave 9 brutes push through everything.
+- A blinking cross shows where a monster is about to come up. Standing on it? Then the monster comes up a little farther away, never on top of you. Ghouls walk straight at you, bats flutter, from wave 5 eyes keep their distance and spit seeds, and from wave 9 brutes push through everything.
 - Every monster drops a soul. Walk close and it flies to you; at the end of a wave the souls still lying around are yours too.
 - Every soul is also XP: the dotted line under the status bar fills up solid. A full line is a level: +1 max health right away, and after the wave you choose one of three upgrades for free, before the shop opens. The next level takes a little more XP each time.
 - A wave lasts as long as the clock at the top, and it beeps for the last three seconds. After it the shop opens: three cards on top, and the buttons Reroll (new cards for a few souls) and Next wave below. Choose with the D-pad and press OK to buy or to confirm, so a wave never starts by accident. For the first moment the shop ignores the keys, in case you're still holding one from the wave. You start every wave with full health.
 - Too few souls for a card? The line under the cards switches between what the card does and TOO FEW SOULS. Press OK on it to hold it: a little lock shows, and the card stays through rerolls and in the next shop until you buy it or press OK again to let it go.
 - Waves 10 and 20 are boss waves: the Pumpkin King shoots rings of seeds and calls in ghouls, and while he's out even more monsters keep coming than in a normal wave. He's tough: 375 health in wave 10 and 1,500 in wave 20. The wave ends when he falls. Beat wave 20 and you've survived the harvest.
+
+| Potato | Good | Bad |
+|---|---|---|
+| Spud | nothing special | nothing special |
+| Runner | +2 Speed, +1 Magnet | −3 max health |
+| Tank | +8 max health, +1 Armor | −1 Speed |
+| Scholar | souls give double XP, so you level up faster | −1 Damage |
+| Merchant | the shop is 20% cheaper and the first reroll in every shop is free | −1 Rate |
+| Leech | every 8th kill heals 1 health | −4 max health |
 
 | Upgrade | What it does |
 |---|---|

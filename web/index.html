@@ -149,8 +149,8 @@ a.fz-pick:hover{border-color:var(--line-strong);transform:translateY(-2px)}
       <div>
         <h2>How to play</h2>
         <ul class="fz-rules">
-          <li><canvas width="16" height="16" data-s="potato"></canvas><span>Before wave 1 you pick your weapon: the pea gun, carrots, onion rings, popcorn or beet bombs. Walk with the D-pad; your weapon aims at the nearest monster and fires by itself. OK pauses the game and shows your weapons, upgrades and level.</span></li>
-          <li><canvas width="16" height="16" data-s="ghoul"></canvas><span>A blinking cross shows where a monster comes up. Ghouls walk at you, bats flutter, eyes spit seeds from a distance and brutes push through everything.</span></li>
+          <li><canvas width="16" height="16" data-s="potato"></canvas><span>First you pick your potato: Spud, Runner, Tank, Scholar, Merchant or Leech, each with a strength and a weakness. Then you pick your weapon: the pea gun, carrots, onion rings, popcorn or beet bombs. Walk with the D-pad; your weapon aims at the nearest monster and fires by itself. OK pauses the game and shows your weapons, upgrades and level.</span></li>
+          <li><canvas width="16" height="16" data-s="ghoul"></canvas><span>A blinking cross shows where a monster comes up; stand on it and the monster comes up a bit farther away. Ghouls walk at you, bats flutter, eyes spit seeds from a distance and brutes push through everything.</span></li>
           <li><canvas width="16" height="16" data-s="soul"></canvas><span>Monsters drop souls. Every soul you pick up is also XP: the line under the status bar fills up. Each level gives +1 max HP, and after the wave you choose one of three upgrades for free. Then the shop opens: choose a card with the D-pad and buy it with OK. Too few souls? The card still shows what it does, and OK holds it for the next shop. Reroll and Next wave are buttons at the bottom, so a wave only starts when you pick it.</span></li>
           <li><canvas width="16" height="16" data-s="boss"></canvas><span>Waves 10 and 20 belong to the Pumpkin King. He takes a lot of hits, and while he's out the arena keeps filling up with monsters. Beat him twice and you've survived the harvest.</span></li>
         </ul>
@@ -199,6 +199,20 @@ const root=document.querySelector('[data-game="spud-arena-flipper"]');
 if(root){
 /* the Pumpkin King: his health times the normal 150, and how fast monsters come while he's out (percent of a normal wave's wait) */
 const BOSS_HP_10=2.5,BOSS_HP_20=10,BOSS_SPAWN_PCT=70;
+/* the six potatoes you can play, each with something good and something bad */
+const ChSpud=0,ChRunner=1,ChTank=2,ChScholar=3,ChMerchant=4,ChLeech=5,CH_COUNT=6;
+const CH_NAME=["SPUD","RUNNER","TANK","SCHOLAR","MERCHANT","LEECH"];
+const CH_PLUS=["NO STRENGTHS","+2 SPEED +1 MAGNET","+8 MAX HP +1 ARMOR","SOULS GIVE DOUBLE XP","SHOP -20%  FIRST REROLL FREE","EVERY 8TH KILL HEALS 1 HP"];
+const CH_MINUS=["AND NO WEAKNESSES","-3 MAX HP","-1 SPEED","-1 DAMAGE","-1 RATE","-4 MAX HP"];
+/* the six characters' faces, 9 by 9 */
+const CH_ICON=[
+ [".........","..XXXXX..",".XXXXXXX.","XX.XXX.XX","XXXXXXXXX","XXX...XXX",".XXXXXXX.","..XXXXX..","..X...X.."],
+ ["....XXXX.","X..XXXXXX","..XX.XX.X","XXXXXXXXX","..XXX..XX","X..XXXXX.","...XXXX..","..X..X...",".X....X.."],
+ ["XXXXXXXXX","X.XXXXX.X","XXXXXXXXX","XX.XXX.XX","XXXXXXXXX","XXX...XXX","XXXXXXXXX",".XXXXXXX.",".XX...XX."],
+ [".........","..XXXXX..",".XXXXXXX.","X...X...X","X.X.X.X.X","X...X...X","XXXXXXXXX",".XXXXXXX.","..X...X.."],
+ ["...XXX...","..XXXXX..","XXXXXXXXX",".X.XXX.X.",".XXXXXXX.",".XX...XX.",".XXXXXXX.","..XXXXX..","..X...X.."],
+ [".........","..XXXXX..",".XXXXXXX.","XX.XXX.XX","XXXXXXXXX","XX.X.X.XX","XXX.X.XXX",".XXXXXXX.","..X...X.."],
+];
 const SCREEN_W=128,SCREEN_H=64,TOP=10,FPS=30,LAST_WAVE=20;
 const MAX_ENEMIES=22,MAX_PEAS=40,MAX_SEEDS=16,MAX_SOULS=40,MAX_SPAWNS=8,MAX_PUFFS=8,MAX_BOOMS=4;
 const cv=root.querySelector('canvas.lcd'),cx2=cv.getContext('2d'),img=cx2.createImageData(SCREEN_W,SCREEN_H);
@@ -315,7 +329,7 @@ const S={
 /* ---------- the game, as in spud_arena.c ---------- */
 const g={st:'title',back_to:'play',tick:0,px:0,py:0,fx:1,fy:0,hp:0,maxhp:12,inv:0,gun_cool:0,regen_t:0,soul_snd:0,up:false,down:false,left:false,right:false,
  wave:0,wave_t:0,spawn_t:0,souls:0,harvested:0,kills:0,best_wave:0,best_kills:0,msg_t:0,shake:0,boss_wave:false,boss_out:false,new_best:false,msg:'',
- lvl:new Array(UP_COUNT).fill(0),offer:[0,0,0],sold:[false,false,false],held:[false,false,false],sel:0,rerolls:0,shop_lock:0,pick:0,xp:0,plevel:0,lv_ups:0,lv_offer:[0,0,0],harvest:0,last_harvest:0,bonus:new Array(UP_COUNT).fill(0),en:[],peas:[],seeds:[],so:[],sp:[],pf:[],bm:[],wcool:[0,0,0,0]};
+ lvl:new Array(UP_COUNT).fill(0),offer:[0,0,0],sold:[false,false,false],held:[false,false,false],sel:0,rerolls:0,shop_lock:0,pick:0,ch:0,leech:0,xp:0,plevel:0,lv_ups:0,lv_offer:[0,0,0],harvest:0,last_harvest:0,bonus:new Array(UP_COUNT).fill(0),en:[],peas:[],seeds:[],so:[],sp:[],pf:[],bm:[],wcool:[0,0,0,0]};
 const mk=(n,f)=>Array.from({length:n},f);
 function say(m){g.msg=m.slice(0,23);g.msg_t=50}
 
@@ -325,14 +339,14 @@ const at_least=(v,lo)=>v<lo?lo:v;
 /* XP needed for the next level */
 const xp_need=()=>12+12*g.plevel;
 /* souls into the pocket; they count as XP too. Every level: +1 max HP and a free upgrade after the wave */
-function gain_souls(v){g.souls+=v;g.harvested+=v;g.xp+=v;while(g.xp>=xp_need()){g.xp-=xp_need();g.plevel++;g.lv_ups++;g.maxhp++;g.hp++}}
+function gain_souls(v){g.souls+=v;g.harvested+=v;g.xp+=g.ch===ChScholar?2*v:v;while(g.xp>=xp_need()){g.xp-=xp_need();g.plevel++;g.lv_ups++;g.maxhp++;g.hp++}}
 const pea_damage=()=>at_least(3+(g.lvl[WpPea]>1?g.lvl[WpPea]-1:0)+eff(UpDamage),1);
 const fire_delay=()=>at_least(16-2*eff(UpRate),4);
 const gun_range=()=>at_least(46+12*eff(UpRange),24);
 const walk_speed=()=>{const v=Math.fround(0.95+0.12*eff(UpSpeed));return v<0.5?0.5:v};
 const magnet=()=>at_least(12+10*eff(UpMagnet),6);
-const up_cost=k=>idiv(UP_COST[k]*(2+g.lvl[k])*(4+g.wave),8);
-const reroll_cost=()=>2+g.rerolls+idiv(g.wave,4);
+const up_cost=k=>{const c=idiv(UP_COST[k]*(2+g.lvl[k])*(4+g.wave),8);return g.ch===ChMerchant?idiv(c*4,5):c};
+const reroll_cost=()=>g.ch===ChMerchant&&g.rerolls===0?0:2+g.rerolls+idiv(g.wave,4);
 const wave_frames=w=>{let s=18+w;if(s>36)s=36;return s*FPS};
 
 function best_load(){try{const v=JSON.parse(localStorage.getItem('spudArenaFlipperBest')||'[0,0]');g.best_wave=v[0]|0;g.best_kills=v[1]|0}catch(_){g.best_wave=g.best_kills=0}}
@@ -382,6 +396,18 @@ function add_spawn(k){
    if(dx*dx+dy*dy>30*30){s.alive=true;s.x=x;s.y=y;s.t=36;s.kind=k;return}
   }
   return;
+ }
+}
+/* standing on a spot where a monster is about to come up? Then it comes up a bit farther away */
+function keep_away(s){
+ const cx=g.px+3,cy=g.py+3;let dx=s.x+3-cx,dy=s.y+3-cy,d=Math.sqrt(dx*dx+dy*dy);
+ if(d>=18)return;
+ if(d<0.5){dx=-g.fx;dy=-g.fy;d=Math.sqrt(dx*dx+dy*dy);if(d<0.01){dx=1;d=1}}
+ for(let side=0;side<2;side++){
+  const k=(side?-24:24)/d;let x=Math.trunc(cx+dx*k)-3,y=Math.trunc(cy+dy*k)-3;
+  if(x<2)x=2;if(x>SCREEN_W-14)x=SCREEN_W-14;if(y<TOP+2)y=TOP+2;if(y>SCREEN_H-12)y=SCREEN_H-12;
+  const ex=x+3-cx,ey=y+3-cy;
+  if(ex*ex+ey*ey>=18*18||side===1){s.x=x;s.y=y;return}
  }
 }
 function fire_seed(x,y,dx,dy,speed){
@@ -443,6 +469,7 @@ function game_over(){g.st='over';g.tick=0;record();S.over()}
 function kill_enemy(e){
  const worth=[1,1,2,3,30];
  e.alive=false;g.kills++;
+ if(g.ch===ChLeech&&++g.leech>=8){g.leech=0;if(g.hp<g.maxhp)g.hp++}
  puff(Math.trunc(e.x+idiv(e.w,2)),Math.trunc(e.y+idiv(e.h,2)));
  if(e.kind===EnBoss){for(let i=0;i<10;i++)drop_soul(e.x+rndf(0,14),e.y+rndf(0,12),3)}
  else drop_soul(e.x+idiv(e.w,2)-1,e.y+idiv(e.h,2)-1,worth[e.kind]);
@@ -577,7 +604,7 @@ function game_update(){
   const group=1+idiv(g.wave,6)+(g.boss_wave?1:0);
   for(let k=0;k<group;k++)add_spawn(pick_kind());
  }
- for(const s of g.sp){if(!s.alive)continue;if(--s.t<=0){s.alive=false;const e=free_enemy();if(e)enemy_init(e,s.kind,s.x,s.y)}}
+ for(const s of g.sp){if(!s.alive)continue;keep_away(s);if(--s.t<=0){s.alive=false;const e=free_enemy();if(e)enemy_init(e,s.kind,s.x,s.y)}}
  shoot();weapons();onions();
  for(const b of g.bm)if(b.t>0)b.t--;
  /* peas, carrots, popcorn and beet bombs */
@@ -623,6 +650,17 @@ function game_update(){
  if(g.boss_wave&&g.boss_out&&!boss_alive){for(const e of g.en)if(e.alive)kill_enemy(e);if(g.wave<LAST_WAVE)S.bossdown();end_wave()}
 }
 /* what buying or getting an upgrade, weapon or item does */
+/* the character's strengths and weaknesses, when the run starts */
+function apply_char(){
+ switch(g.ch){
+ case ChRunner:g.bonus[UpSpeed]+=2;g.bonus[UpMagnet]+=1;g.maxhp-=3;break;
+ case ChTank:g.maxhp+=8;g.bonus[UpArmor]+=1;g.bonus[UpSpeed]-=1;break;
+ case ChScholar:g.bonus[UpDamage]-=1;break;
+ case ChMerchant:g.bonus[UpRate]-=1;break;
+ case ChLeech:g.maxhp-=4;break;
+ }
+ g.hp=g.maxhp;g.leech=0;
+}
 function apply_up(u){
  g.lvl[u]++;if(u===UpHealth)g.maxhp+=3;if(u===UpHarvest)g.harvest+=4;
  if(u>=FIRST_ITEM)for(const [st,am] of ITEM_FX[u-FIRST_ITEM]){
@@ -784,6 +822,24 @@ function draw_level(){
  text_c(UP_DESC[g.lv_offer[g.sel]],47,1);
  boxf(1,54,126,10);set_color(0);text_c('OK = TAKE IT',56,1);set_color(1);
 }
+/* the character screen: six potatoes in two rows of three */
+function draw_char(){
+ text_c('PICK YOUR POTATO',1,1);
+ for(let x=0;x<SCREEN_W;x+=2)dot(x,8);
+ for(let i=0;i<CH_COUNT;i++){
+  const x=4+(i%3)*21,y=11+idiv(i,3)*16;
+  frame(x,y,17,14);
+  if(i===g.ch)frame(x+1,y+1,15,12);
+  spr(CH_ICON[i],x+4,y+3,false);
+ }
+ /* the chosen one, on the right */
+ const bx=70;
+ text(CH_NAME[g.ch],bx,13,1);
+ text_c(CH_PLUS[g.ch],46,1);
+ text_c(CH_MINUS[g.ch],52,1);
+ text('D-PAD: CHOOSE',bx,23,1);
+ if((g.tick>>4)&1)text('OK = NEXT',bx,31,1);
+}
 /* before wave 1: pick the weapon you start with */
 function draw_pick(){
  text_c('PICK YOUR WEAPON',1,1);
@@ -845,7 +901,7 @@ function card_text(u){
 }
 /* the pause screen: how you're doing, and everything you have */
 function draw_stats(){
- text('PAUSED  WAVE '+g.wave,0,1,1);
+ text('PAUSED  W'+g.wave+'  '+CH_NAME[g.ch],0,1,1);
  const sl=String(g.souls),w=text_w(sl,1);text(sl,SCREEN_W-w,1,1);spr(SPR_SOUL,SCREEN_W-w-5,2,false);
  for(let x=0;x<SCREEN_W;x+=2)dot(x,8);
  text('HP '+g.hp+'/'+g.maxhp+'  LV '+g.plevel+'  KILLS '+g.kills,0,11,1);
@@ -863,6 +919,7 @@ function draw(){
  FB.fill(0);set_color(1);
  switch(g.st){
  case 'title':draw_title();break;
+ case 'char':draw_char();break;
  case 'pick':draw_pick();break;
  case 'level':draw_level();break;
  case 'shop':draw_shop();break;
@@ -887,20 +944,30 @@ function handle(k,type){
  if(type==='press'||type==='release'){const on=type==='press';if(k==='up')g.up=on;if(k==='down')g.down=on;if(k==='left')g.left=on;if(k==='right')g.right=on}
  if(type==='press'){
   switch(g.st){
-  case 'title':if(k==='ok'){game_reset();g.st='pick';S.move()}break;
+  case 'title':if(k==='ok'){game_reset();g.st='char';S.move()}break;
+  case 'char':
+   if(k==='left'||k==='right'||k==='up'||k==='down'){
+    if(k==='left')g.ch=(g.ch+CH_COUNT-1)%CH_COUNT;
+    if(k==='right')g.ch=(g.ch+1)%CH_COUNT;
+    if(k==='up'||k==='down')g.ch=(g.ch+3)%CH_COUNT;
+    S.move();
+   }
+   if(k==='ok'){g.st='pick';S.move()}
+   break;
   case 'pick':
    if(k==='left'||k==='right'){g.pick=(g.pick+(k==='right'?1:WEAPONS-1))%WEAPONS;S.move()}
    /* show WAVE 1 now, not while you were choosing */
-   if(k==='ok'){g.lvl[FIRST_WEAPON+g.pick]=1;g.msg_t=50;g.st='play';S.start()}
+   if(k==='ok'){g.lvl[FIRST_WEAPON+g.pick]=1;apply_char();g.msg_t=50;g.st='play';S.start()}
    break;
   case 'level':if(k!=='back')level_key(k);break;
   case 'play':if(k==='ok'){g.back_to='play';g.st='pause';S.pause()}break;
   case 'pause':if(k==='ok'){g.st=g.back_to;S.resume()}break;
   case 'shop':if(k!=='back')shop_key(k);break;
-  case 'over':case 'win':if(k==='ok'&&g.tick>20){game_reset();g.st='pick';S.move()}break;
+  case 'over':case 'win':if(k==='ok'&&g.tick>20){game_reset();g.st='char';S.move()}break;
   }
  }else if(type==='short'&&k==='back'){
-  if(g.st==='pick')g.st='title';
+  if(g.st==='pick')g.st='char';
+  else if(g.st==='char')g.st='title';
   else if(g.st==='play'||g.st==='shop'||g.st==='level'){g.back_to=g.st;g.st='pause';S.pause()}
   else if(g.st==='pause'){g.st=g.back_to;S.resume()}
   else if(g.st==='over'||g.st==='win')g.st='title';

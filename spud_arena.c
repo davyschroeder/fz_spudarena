@@ -47,6 +47,12 @@
 #define BOSS_HP_20 10.0f
 #define BOSS_SPAWN_PCT 70
 #endif
+/* the six potatoes you can play, each with something good and something bad */
+typedef enum { ChSpud, ChRunner, ChTank, ChScholar, ChMerchant, ChLeech, CH_COUNT } CharKind;
+static const char* const CH_NAME[CH_COUNT] = {"SPUD", "RUNNER", "TANK", "SCHOLAR", "MERCHANT", "LEECH"};
+static const char* const CH_PLUS[CH_COUNT] = {"NO STRENGTHS", "+2 SPEED +1 MAGNET", "+8 MAX HP +1 ARMOR", "SOULS GIVE DOUBLE XP",
+                                             "SHOP -20%  FIRST REROLL FREE", "EVERY 8TH KILL HEALS 1 HP"};
+static const char* const CH_MINUS[CH_COUNT] = {"AND NO WEAKNESSES", "-3 MAX HP", "-1 SPEED", "-1 DAMAGE", "-1 RATE", "-4 MAX HP"};
 #define BEST_PATH APP_DATA_PATH("best.bin")
 
 /* ---------- sprites: X is a dark pixel, o a light pixel, . is left alone ---------- */
@@ -96,6 +102,16 @@ static const char* const ICONS[][9] = {
     {"....X....", "...XXX...", "X.XXXXX.X", ".XXXXXXX.", "..XXXXX..", ".XXXXXXX.", "X.XXXXX.X", "...XXX...", "....X...."}, /* spudnik */
     {"..XXXXX..", "XXXXXXXXX", "X.......X", "X.X.X.X.X", "X.X.X.X.X", "X.X.X.X.X", "X.......X", ".XXXXXXX.", "........."}, /* compost */
     {"....X....", "...XXX...", "..XXXXX..", ".XXXXXXX.", "XXXXXXXXX", "X.......X", ".XXXXXXX.", ".........", "........."}, /* pot lid */
+};
+
+/* the six characters' faces, 9 by 9 */
+static const char* const CH_ICON[CH_COUNT][9] = {
+    {".........", "..XXXXX..", ".XXXXXXX.", "XX.XXX.XX", "XXXXXXXXX", "XXX...XXX", ".XXXXXXX.", "..XXXXX..", "..X...X.."}, /* spud */
+    {"....XXXX.", "X..XXXXXX", "..XX.XX.X", "XXXXXXXXX", "..XXX..XX", "X..XXXXX.", "...XXXX..", "..X..X...", ".X....X.."}, /* runner */
+    {"XXXXXXXXX", "X.XXXXX.X", "XXXXXXXXX", "XX.XXX.XX", "XXXXXXXXX", "XXX...XXX", "XXXXXXXXX", ".XXXXXXX.", ".XX...XX."}, /* tank */
+    {".........", "..XXXXX..", ".XXXXXXX.", "X...X...X", "X.X.X.X.X", "X...X...X", "XXXXXXXXX", ".XXXXXXX.", "..X...X.."}, /* scholar */
+    {"...XXX...", "..XXXXX..", "XXXXXXXXX", ".X.XXX.X.", ".XXXXXXX.", ".XX...XX.", ".XXXXXXX.", "..XXXXX..", "..X...X.."}, /* merchant */
+    {".........", "..XXXXX..", ".XXXXXXX.", "XX.XXX.XX", "XXXXXXXXX", "XX.X.X.XX", "XXX.X.XXX", ".XXXXXXX.", "..X...X.."}, /* leech */
 };
 
 /* ---------- the 3x5 pixel font: 15 cells per glyph, row by row ---------- */
@@ -153,7 +169,7 @@ static const char* glyph(char ch) {
     }
 }
 
-typedef enum { StTitle, StPick, StLevel, StPlay, StPause, StShop, StOver, StWin } State;
+typedef enum { StTitle, StChar, StPick, StLevel, StPlay, StPause, StShop, StOver, StWin } State;
 typedef enum { EvTick, EvInput } EvType;
 typedef struct {
     EvType type;
@@ -247,6 +263,7 @@ typedef struct {
     bool sold[3], held[3]; /* held: kept for the next shop and through rerolls */
     int sel, rerolls, shop_lock; /* sel: 0-2 the cards, 3 Reroll, 4 Next wave */
     int pick; /* the weapon chosen before wave 1 */
+    int ch, leech; /* the character you play, and kills since the leech last healed */
     int xp, plevel, lv_ups; /* XP towards the next level, your level, free upgrades still to choose */
     uint8_t lv_offer[3];
     int harvest, last_harvest;   /* souls you get after every wave, and how many you got after the last one */
@@ -336,7 +353,7 @@ static int xp_need(const Game* g) {
 static void gain_souls(Game* g, int v) {
     g->souls += v;
     g->harvested += v;
-    g->xp += v;
+    g->xp += g->ch == ChScholar ? 2 * v : v;
     while(g->xp >= xp_need(g)) {
         g->xp -= xp_need(g);
         g->plevel++;
@@ -362,9 +379,11 @@ static float magnet(const Game* g) {
     return (float)at_least(12 + 10 * eff(g, UpMagnet), 6);
 }
 static int up_cost(const Game* g, int k) {
-    return UP_COST[k] * (2 + g->lvl[k]) * (4 + g->wave) / 8;
+    int c = UP_COST[k] * (2 + g->lvl[k]) * (4 + g->wave) / 8;
+    return g->ch == ChMerchant ? c * 4 / 5 : c;
 }
 static int reroll_cost(const Game* g) {
+    if(g->ch == ChMerchant && g->rerolls == 0) return 0;
     return 2 + g->rerolls + g->wave / 4;
 }
 static int wave_frames(int wave) {
@@ -526,6 +545,35 @@ static void add_spawn(Game* g, EnemyKind k) {
         }
 }
 
+/* standing on a spot where a monster is about to come up? Then it comes up a bit farther away */
+static void keep_away(const Game* g, Spawn* s) {
+    float cx = g->px + 3, cy = g->py + 3, dx = s->x + 3 - cx, dy = s->y + 3 - cy, d = sqrtf(dx * dx + dy * dy);
+    if(d >= 18) return;
+    if(d < 0.5f) {
+        dx = -g->fx; /* right on top of it: behind you */
+        dy = -g->fy;
+        d = sqrtf(dx * dx + dy * dy);
+        if(d < 0.01f) {
+            dx = 1;
+            d = 1;
+        }
+    }
+    for(int side = 0; side < 2; side++) {
+        float k = (side ? -24.0f : 24.0f) / d;
+        int x = (int)(cx + dx * k) - 3, y = (int)(cy + dy * k) - 3;
+        if(x < 2) x = 2;
+        if(x > SCREEN_W - 14) x = SCREEN_W - 14;
+        if(y < TOP + 2) y = TOP + 2;
+        if(y > SCREEN_H - 12) y = SCREEN_H - 12;
+        float ex = x + 3 - cx, ey = y + 3 - cy;
+        if(ex * ex + ey * ey >= 18 * 18 || side == 1) {
+            s->x = x;
+            s->y = y;
+            return;
+        }
+    }
+}
+
 static void fire_seed(Game* g, float x, float y, float dx, float dy, float speed) {
     float d = sqrtf(dx * dx + dy * dy);
     if(d < 0.01f) return;
@@ -657,6 +705,10 @@ static void kill_enemy(Game* g, Enemy* e) {
     static const int worth[] = {1, 1, 2, 3, 30};
     e->alive = false;
     g->kills++;
+    if(g->ch == ChLeech && ++g->leech >= 8) {
+        g->leech = 0;
+        if(g->hp < g->maxhp) g->hp++;
+    }
     puff(g, (int)(e->x + e->w / 2), (int)(e->y + e->h / 2));
     if(e->kind == EnBoss) {
         for(int i = 0; i < 10; i++) drop_soul(g, e->x + rndf(0, 14), e->y + rndf(0, 12), 3);
@@ -974,6 +1026,7 @@ static void game_update(Game* g, NotificationApp* n) {
     for(int i = 0; i < MAX_SPAWNS; i++) {
         Spawn* s = &g->sp[i];
         if(!s->alive) continue;
+        keep_away(g, s);
         if(--s->t <= 0) {
             s->alive = false;
             Enemy* e = free_enemy(g);
@@ -1080,6 +1133,35 @@ static void game_update(Game* g, NotificationApp* n) {
         if(g->wave < LAST_WAVE) notification_message(n, &seq_bossdown);
         end_wave(g, n);
     }
+}
+
+/* the character's strengths and weaknesses, when the run starts */
+static void apply_char(Game* g) {
+    switch(g->ch) {
+    case ChRunner:
+        g->bonus[UpSpeed] += 2;
+        g->bonus[UpMagnet] += 1;
+        g->maxhp -= 3;
+        break;
+    case ChTank:
+        g->maxhp += 8;
+        g->bonus[UpArmor] += 1;
+        g->bonus[UpSpeed] -= 1;
+        break;
+    case ChScholar:
+        g->bonus[UpDamage] -= 1;
+        break;
+    case ChMerchant:
+        g->bonus[UpRate] -= 1;
+        break;
+    case ChLeech:
+        g->maxhp -= 4;
+        break;
+    default:
+        break;
+    }
+    g->hp = g->maxhp;
+    g->leech = 0;
 }
 
 /* what buying or getting an upgrade, weapon or item does */
@@ -1439,6 +1521,25 @@ static void draw_level(Canvas* c, Game* g) {
     canvas_set_color(c, ColorBlack);
 }
 
+/* the character screen: six potatoes in two rows of three */
+static void draw_char(Canvas* c, Game* g) {
+    text_c(c, "PICK YOUR POTATO", 1, 1);
+    for(int x = 0; x < SCREEN_W; x += 2) canvas_draw_dot(c, x, 8);
+    for(int i = 0; i < CH_COUNT; i++) {
+        int x = 4 + (i % 3) * 21, y = 11 + (i / 3) * 16;
+        canvas_draw_frame(c, x, y, 17, 14);
+        if(i == g->ch) canvas_draw_frame(c, x + 1, y + 1, 15, 12);
+        spr(c, CH_ICON[i], 9, x + 4, y + 3, false, false);
+    }
+    /* the chosen one, on the right */
+    int bx = 70;
+    text(c, CH_NAME[g->ch], bx, 13, 1);
+    text_c(c, CH_PLUS[g->ch], 46, 1);
+    text_c(c, CH_MINUS[g->ch], 52, 1);
+    text(c, "D-PAD: CHOOSE", bx, 23, 1);
+    if((g->tick >> 4) & 1) text(c, "OK = NEXT", bx, 31, 1);
+}
+
 /* before wave 1: pick the weapon you start with */
 static void draw_pick(Canvas* c, Game* g) {
     text_c(c, "PICK YOUR WEAPON", 1, 1);
@@ -1562,7 +1663,7 @@ static void draw_shop(Canvas* c, Game* g) {
 /* the pause screen: how you're doing, and everything you have */
 static void draw_stats(Canvas* c, Game* g) {
     char b[32];
-    snprintf(b, sizeof(b), "PAUSED  WAVE %d", g->wave);
+    snprintf(b, sizeof(b), "PAUSED  W%d  %s", g->wave, CH_NAME[g->ch]);
     text(c, b, 0, 1, 1);
     snprintf(b, sizeof(b), "%d", g->souls);
     int w = text_w(b, 1);
@@ -1595,6 +1696,9 @@ static void draw_cb(Canvas* c, void* ctx) {
     switch(g->st) {
     case StTitle:
         draw_title(c, g);
+        break;
+    case StChar:
+        draw_char(c, g);
         break;
     case StPick:
         draw_pick(c, g);
@@ -1663,6 +1767,18 @@ static bool handle_input(Game* g, InputEvent* e, NotificationApp* n) {
         case StTitle:
             if(e->key == InputKeyOk) {
                 game_reset(g);
+                g->st = StChar;
+                if(n) notification_message(n, &seq_move);
+            }
+            break;
+        case StChar:
+            if(e->key == InputKeyLeft || e->key == InputKeyRight || e->key == InputKeyUp || e->key == InputKeyDown) {
+                if(e->key == InputKeyLeft) g->ch = (g->ch + CH_COUNT - 1) % CH_COUNT;
+                if(e->key == InputKeyRight) g->ch = (g->ch + 1) % CH_COUNT;
+                if(e->key == InputKeyUp || e->key == InputKeyDown) g->ch = (g->ch + 3) % CH_COUNT;
+                if(n) notification_message(n, &seq_move);
+            }
+            if(e->key == InputKeyOk) {
                 g->st = StPick;
                 if(n) notification_message(n, &seq_move);
             }
@@ -1674,6 +1790,7 @@ static bool handle_input(Game* g, InputEvent* e, NotificationApp* n) {
             }
             if(e->key == InputKeyOk) {
                 g->lvl[FIRST_WEAPON + g->pick] = 1;
+                apply_char(g);
                 g->msg_t = 50; /* show WAVE 1 now, not while you were choosing */
                 g->st = StPlay;
                 if(n) notification_message(n, &seq_start);
@@ -1702,7 +1819,7 @@ static bool handle_input(Game* g, InputEvent* e, NotificationApp* n) {
         case StWin:
             if(e->key == InputKeyOk && g->tick > 20) {
                 game_reset(g);
-                g->st = StPick;
+                g->st = StChar;
                 if(n) notification_message(n, &seq_move);
             }
             break;
@@ -1711,6 +1828,8 @@ static bool handle_input(Game* g, InputEvent* e, NotificationApp* n) {
         if(g->st == StTitle)
             return false;
         else if(g->st == StPick)
+            g->st = StChar;
+        else if(g->st == StChar)
             g->st = StTitle;
         else if(g->st == StPlay || g->st == StShop || g->st == StLevel) {
             g->back_to = g->st;
