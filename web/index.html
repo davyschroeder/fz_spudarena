@@ -152,7 +152,7 @@ a.fz-pick:hover{border-color:var(--line-strong);transform:translateY(-2px)}
           <li><canvas width="16" height="16" data-s="potato"></canvas><span>Before wave 1 you pick your weapon: the pea gun, carrots, onion rings, popcorn or beet bombs. Walk with the D-pad; your weapon aims at the nearest monster and fires by itself. OK pauses the game and shows your weapons, upgrades and level.</span></li>
           <li><canvas width="16" height="16" data-s="ghoul"></canvas><span>A blinking cross shows where a monster comes up. Ghouls walk at you, bats flutter, eyes spit seeds from a distance and brutes push through everything.</span></li>
           <li><canvas width="16" height="16" data-s="soul"></canvas><span>Monsters drop souls. Every soul you pick up is also XP: the line under the status bar fills up. Each level gives +1 max HP, and after the wave you choose one of three upgrades for free. Then the shop opens: choose a card with the D-pad and buy it with OK. Too few souls? The card still shows what it does, and OK holds it for the next shop. Reroll and Next wave are buttons at the bottom, so a wave only starts when you pick it.</span></li>
-          <li><canvas width="16" height="16" data-s="boss"></canvas><span>Waves 10 and 20 belong to the Pumpkin King. Beat him twice and you've survived the harvest.</span></li>
+          <li><canvas width="16" height="16" data-s="boss"></canvas><span>Waves 10 and 20 belong to the Pumpkin King. He takes a lot of hits, and while he's out the arena keeps filling up with monsters. Beat him twice and you've survived the harvest.</span></li>
         </ul>
         <p class="fz-note">Eleven upgrades: damage, fire rate, range, more peas, piercing peas, speed, health, regeneration, armour, a soul magnet and harvest, which gives you souls after every wave. Now and then the shop also has an item that changes more than one thing at once, some for the better and some for the worse. You start every wave with full health.</p>
         <p class="fz-note">The shop also sells the weapons you didn't pick, and they all fire by themselves: the pea gun, carrots that go through everything, onion rings that circle around you, popcorn that bursts in all directions and beet bombs that blast everything around them. Buy one again to level it up.</p>
@@ -197,6 +197,8 @@ ufbt launch</pre>
 {
 const root=document.querySelector('[data-game="spud-arena-flipper"]');
 if(root){
+/* the Pumpkin King: his health times the normal 150, and how fast monsters come while he's out (percent of a normal wave's wait) */
+const BOSS_HP_10=2.5,BOSS_HP_20=10,BOSS_SPAWN_PCT=70;
 const SCREEN_W=128,SCREEN_H=64,TOP=10,FPS=30,LAST_WAVE=20;
 const MAX_ENEMIES=22,MAX_PEAS=40,MAX_SEEDS=16,MAX_SOULS=40,MAX_SPAWNS=8,MAX_PUFFS=8,MAX_BOOMS=4;
 const cv=root.querySelector('canvas.lcd'),cx2=cv.getContext('2d'),img=cx2.createImageData(SCREEN_W,SCREEN_H);
@@ -364,7 +366,7 @@ function enemy_init(e,k,x,y){
  Object.assign(e,{x,y,vx:0,vy:0,hp:0,maxhp:0,cool:0,hit:0,orb:0,w:0,h:0,kind:k,alive:true});
  /* monsters get tougher every wave, and faster toward the end */
  const w1=g.wave-1;let scale=1+0.1*w1+0.019*w1*w1;
- if(k===EnBoss)scale=g.wave>=LAST_WAVE?2.8:1;
+ if(k===EnBoss)scale=g.wave>=LAST_WAVE?BOSS_HP_20:BOSS_HP_10;
  e.maxhp=e.hp=Math.trunc(base_hp[k]*scale+0.5);
  e.cool=60+rndi(60);
  e.w=k===EnBrute?9:k===EnBoss?15:7;
@@ -567,11 +569,12 @@ function game_update(){
  if(!g.boss_wave&&(g.wave_t===3*FPS+1||g.wave_t===2*FPS+1||g.wave_t===FPS+1))S.count();
  if(!g.boss_wave&&--g.wave_t<=0){end_wave();return}
  if(g.boss_wave&&g.wave_t>0)g.wave_t--;
- /* in a boss wave only the boss calls in help */
- if(!g.boss_wave&&--g.spawn_t<=0){
+ /* monsters keep coming; in a boss wave, once the boss is out, even more of them */
+ if((!g.boss_wave||g.boss_out)&&--g.spawn_t<=0){
   let every=54-idiv(g.wave*3,2);if(every<22)every=22;
+  if(g.boss_wave)every=idiv(every*BOSS_SPAWN_PCT,100);
   g.spawn_t=every;
-  const group=1+idiv(g.wave,6);
+  const group=1+idiv(g.wave,6)+(g.boss_wave?1:0);
   for(let k=0;k<group;k++)add_spawn(pick_kind());
  }
  for(const s of g.sp){if(!s.alive)continue;if(--s.t<=0){s.alive=false;const e=free_enemy();if(e)enemy_init(e,s.kind,s.x,s.y)}}

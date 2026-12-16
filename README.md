@@ -16,7 +16,7 @@
 - Every soul is also XP: the dotted line under the status bar fills up solid. A full line is a level: +1 max health right away, and after the wave you choose one of three upgrades for free, before the shop opens. The next level takes a little more XP each time.
 - A wave lasts as long as the clock at the top, and it beeps for the last three seconds. After it the shop opens: three cards on top, and the buttons Reroll (new cards for a few souls) and Next wave below. Choose with the D-pad and press OK to buy or to confirm, so a wave never starts by accident. For the first moment the shop ignores the keys, in case you're still holding one from the wave. You start every wave with full health.
 - Too few souls for a card? The line under the cards switches between what the card does and TOO FEW SOULS. Press OK on it to hold it: a little lock shows, and the card stays through rerolls and in the next shop until you buy it or press OK again to let it go.
-- Waves 10 and 20 are boss waves: the Pumpkin King shoots rings of seeds and calls in ghouls. The wave ends when he falls. Beat wave 20 and you've survived the harvest.
+- Waves 10 and 20 are boss waves: the Pumpkin King shoots rings of seeds and calls in ghouls, and while he's out even more monsters keep coming than in a normal wave. He's tough: 375 health in wave 10 and 1,500 in wave 20. The wave ends when he falls. Beat wave 20 and you've survived the harvest.
 
 | Upgrade | What it does |
 |---|---|

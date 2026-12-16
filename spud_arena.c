@@ -41,6 +41,12 @@
 #define MAX_SPAWNS 8
 #define MAX_PUFFS 8
 #define MAX_BOOMS 4
+/* the Pumpkin King: his health times the normal 150, and how fast monsters come while he's out (percent of a normal wave's wait) */
+#ifndef BOSS_HP_10
+#define BOSS_HP_10 2.5f
+#define BOSS_HP_20 10.0f
+#define BOSS_SPAWN_PCT 70
+#endif
 #define BEST_PATH APP_DATA_PATH("best.bin")
 
 /* ---------- sprites: X is a dark pixel, o a light pixel, . is left alone ---------- */
@@ -478,7 +484,7 @@ static void enemy_init(Game* g, Enemy* e, EnemyKind k, float x, float y) {
     e->y = y;
     /* monsters get tougher every wave, and faster toward the end */
     float w1 = (float)(g->wave - 1), scale = 1.0f + 0.1f * w1 + 0.019f * w1 * w1;
-    if(k == EnBoss) scale = (g->wave >= LAST_WAVE) ? 2.8f : 1.0f;
+    if(k == EnBoss) scale = (g->wave >= LAST_WAVE) ? BOSS_HP_20 : BOSS_HP_10;
     e->maxhp = e->hp = (int)(base_hp[k] * scale + 0.5f);
     e->cool = 60 + rndi(60);
     const char* const* s = k == EnGhoul ? SPR_GHOUL : k == EnBat ? SPR_BAT : k == EnEye ? SPR_EYE : k == EnBrute ? SPR_BRUTE : SPR_BOSS;
@@ -956,12 +962,13 @@ static void game_update(Game* g, NotificationApp* n) {
         return;
     }
     if(g->boss_wave && g->wave_t > 0) g->wave_t--;
-    /* in a boss wave only the boss calls in help */
-    if(!g->boss_wave && --g->spawn_t <= 0) {
+    /* monsters keep coming; in a boss wave, once the boss is out, even more of them */
+    if((!g->boss_wave || g->boss_out) && --g->spawn_t <= 0) {
         int every = 54 - g->wave * 3 / 2;
         if(every < 22) every = 22;
+        if(g->boss_wave) every = every * BOSS_SPAWN_PCT / 100;
         g->spawn_t = every;
-        int group = 1 + g->wave / 6;
+        int group = 1 + g->wave / 6 + (g->boss_wave ? 1 : 0);
         for(int k = 0; k < group; k++) add_spawn(g, pick_kind(g));
     }
     for(int i = 0; i < MAX_SPAWNS; i++) {
