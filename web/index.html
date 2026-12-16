@@ -149,11 +149,12 @@ a.fz-pick:hover{border-color:var(--line-strong);transform:translateY(-2px)}
       <div>
         <h2>How to play</h2>
         <ul class="fz-rules">
-          <li><canvas width="16" height="16" data-s="potato"></canvas><span>First you pick your potato: Spud, Runner, Tank, Scholar, Merchant or Leech, each with a strength and a weakness. Then you pick your weapon: the pea gun, carrots, onion rings, popcorn or beet bombs. Walk with the D-pad; your weapon aims at the nearest monster and fires by itself. OK pauses the game and shows your weapons, upgrades and level.</span></li>
+          <li><canvas width="16" height="16" data-s="potato"></canvas><span>First you pick one of eight potatoes, then your weapon: the pea gun, carrots, onion rings, popcorn or beet bombs. Walk with the D-pad; your weapon aims at the nearest monster and fires by itself. OK pauses the game and shows your weapons, upgrades and level.</span></li>
           <li><canvas width="16" height="16" data-s="ghoul"></canvas><span>A blinking cross shows where a monster comes up; stand on it and the monster comes up a bit farther away. Ghouls walk at you, bats flutter, eyes spit seeds from a distance and brutes push through everything.</span></li>
           <li><canvas width="16" height="16" data-s="soul"></canvas><span>Monsters drop souls. Every soul you pick up is also XP: the line under the status bar fills up. Each level gives +1 max HP, and after the wave you choose one of three upgrades for free. Then the shop opens: choose a card with the D-pad and buy it with OK. Too few souls? The card still shows what it does, and OK holds it for the next shop. Reroll and Next wave are buttons at the bottom, so a wave only starts when you pick it.</span></li>
           <li><canvas width="16" height="16" data-s="boss"></canvas><span>Waves 10 and 20 belong to the Pumpkin King. He takes a lot of hits, and while he's out the arena keeps filling up with monsters. Beat him twice and you've survived the harvest.</span></li>
         </ul>
+        <p class="fz-note">Eight potatoes, each with a rule of its own: Spud sprouts back once when it's mashed, Hot Potato leaves a trail of fire, Couch Potato fires faster when it sits still, Tank has thorns that hurt and throw back whatever touches it, Twins bring a tater tot that shoots along, Scholar gets double XP, Merchant shops cheaper and earns interest, and Leech heals by killing but gets no refill between waves.</p>
         <p class="fz-note">Eleven upgrades: damage, fire rate, range, more peas, piercing peas, speed, health, regeneration, armour, a soul magnet and harvest, which gives you souls after every wave. Now and then the shop also has an item that changes more than one thing at once, some for the better and some for the worse. You start every wave with full health.</p>
         <p class="fz-note">The shop also sells the weapons you didn't pick, and they all fire by themselves: the pea gun, carrots that go through everything, onion rings that circle around you, popcorn that bursts in all directions and beet bombs that blast everything around them. Buy one again to level it up.</p>
       </div>
@@ -199,20 +200,34 @@ const root=document.querySelector('[data-game="spud-arena-flipper"]');
 if(root){
 /* the Pumpkin King: his health times the normal 150, and how fast monsters come while he's out (percent of a normal wave's wait) */
 const BOSS_HP_10=2.5,BOSS_HP_20=10,BOSS_SPAWN_PCT=70;
-/* the six potatoes you can play, each with something good and something bad */
-const ChSpud=0,ChRunner=1,ChTank=2,ChScholar=3,ChMerchant=4,ChLeech=5,CH_COUNT=6;
-const CH_NAME=["SPUD","RUNNER","TANK","SCHOLAR","MERCHANT","LEECH"];
-const CH_PLUS=["NO STRENGTHS","+2 SPEED +1 MAGNET","+8 MAX HP +1 ARMOR","SOULS GIVE DOUBLE XP","SHOP -20%  FIRST REROLL FREE","EVERY 8TH KILL HEALS 1 HP"];
-const CH_MINUS=["AND NO WEAKNESSES","-3 MAX HP","-1 SPEED","-1 DAMAGE","-1 RATE","-4 MAX HP"];
-/* the six characters' faces, 9 by 9 */
+/* the eight potatoes you can play: each one plays by a rule of its own */
+const ChSpud=0,ChHot=1,ChCouch=2,ChTank=3,ChTwins=4,ChScholar=5,ChMerchant=6,ChLeech=7,CH_COUNT=8;
+const CH_NAME=["SPUD","HOT POTATO","COUCH POTATO","TANK","TWINS","SCHOLAR","MERCHANT","LEECH"];
+/* two lines on what makes it special, and one on what it pays for that */
+const CH_TEXT=[
+ ["MASHED? SPROUTS BACK ONCE","WITH HALF HP AND A BIG BLAST","NO WEAKNESS"],
+ ["LEAVES A TRAIL OF FIRE","THAT BURNS MONSTERS. +1 SPEED","BUT -3 MAX HP"],
+ ["SIT STILL FOR A SECOND AND","YOUR WEAPONS FIRE 50% FASTER","BUT WALKING: -2 RATE"],
+ ["THORNS: MONSTERS THAT TOUCH","YOU GET HURT AND THROWN BACK","+3 MAX HP BUT -1 SPEED"],
+ ["A TATER TOT FOLLOWS YOU","AND SHOOTS PEAS TOO","BUT -1 DAMAGE"],
+ ["SOULS GIVE DOUBLE XP: TWICE","AS MANY FREE UPGRADES","BUT THE SHOP COSTS 20% MORE"],
+ ["SHOP 15% OFF, 1ST REROLL FREE","INTEREST ON SOULS YOU KEEP","BUT SOULS GIVE HALF XP"],
+ ["EVERY 5TH KILL HEALS 1 HP","BELOW HALF HP: +1 DAMAGE","BUT WAVES DO NOT REFILL HP"],
+];
+const COUCH_STILL=30; /* frames without walking before the couch potato counts as sitting */
+const MAX_EMBERS=12;
+/* the eight characters' faces, 9 by 9 */
 const CH_ICON=[
  [".........","..XXXXX..",".XXXXXXX.","XX.XXX.XX","XXXXXXXXX","XXX...XXX",".XXXXXXX.","..XXXXX..","..X...X.."],
- ["....XXXX.","X..XXXXXX","..XX.XX.X","XXXXXXXXX","..XXX..XX","X..XXXXX.","...XXXX..","..X..X...",".X....X.."],
+ ["..X...X..",".X..X..X.","..XXXXX..",".XXXXXXX.","XX.XXX.XX","XXXXXXXXX","XXX...XXX",".XXXXXXX.","..XXXXX.."],
+ ["...XXX...","..XXXXX..","..X.X.X..","..XXXXX..","X.XXXXX.X","XXXXXXXXX","XXXXXXXXX","X.......X","X.......X"],
  ["XXXXXXXXX","X.XXXXX.X","XXXXXXXXX","XX.XXX.XX","XXXXXXXXX","XXX...XXX","XXXXXXXXX",".XXXXXXX.",".XX...XX."],
+ [".........",".XXX.....","XXXXX....","X.X.X....","XXXXX.XXX","XXXXX.X.X",".XXX..XXX",".X.X...X.","........."],
  [".........","..XXXXX..",".XXXXXXX.","X...X...X","X.X.X.X.X","X...X...X","XXXXXXXXX",".XXXXXXX.","..X...X.."],
  ["...XXX...","..XXXXX..","XXXXXXXXX",".X.XXX.X.",".XXXXXXX.",".XX...XX.",".XXXXXXX.","..XXXXX..","..X...X.."],
  [".........","..XXXXX..",".XXXXXXX.","XX.XXX.XX","XXXXXXXXX","XX.X.X.XX","XXX.X.XXX",".XXXXXXX.","..X...X.."],
 ];
+const SPR_TOT=[".XXX.","XoXoX","XXXXX",".XXX.",".X.X."];
 const SCREEN_W=128,SCREEN_H=64,TOP=10,FPS=30,LAST_WAVE=20;
 const MAX_ENEMIES=22,MAX_PEAS=40,MAX_SEEDS=16,MAX_SOULS=40,MAX_SPAWNS=8,MAX_PUFFS=8,MAX_BOOMS=4;
 const cv=root.querySelector('canvas.lcd'),cx2=cv.getContext('2d'),img=cx2.createImageData(SCREEN_W,SCREEN_H);
@@ -269,7 +284,7 @@ const ICONS=[
 ];
 const FONT={A:".X.X.XXXXX.XX.X",B:"XX.X.XXX.X.XXX.",C:".XXX..X..X...XX",D:"XX.X.XX.XX.XXX.",E:"XXXX..XX.X..XXX",F:"XXXX..XX.X..X..",G:".XXX..X.XX.X.XX",H:"X.XX.XXXXX.XX.X",I:"XXX.X..X..X.XXX",J:"..X..X..XX.X.X.",K:"X.XX.XXX.X.XX.X",L:"X..X..X..X..XXX",M:"X.XXXXXXXX.XX.X",N:"XX.X.XX.XX.XX.X",O:".X.X.XX.XX.X.X.",P:"XX.X.XXX.X..X..",Q:".X.X.XX.XX.X.XX",R:"XX.X.XXX.X.XX.X",S:".XXX...X...XXX.",T:"XXX.X..X..X..X.",U:"X.XX.XX.XX.XXXX",V:"X.XX.XX.XX.X.X.",W:"X.XX.XXXXXXXX.X",X:"X.XX.X.X.X.XX.X",Y:"X.XX.X.X..X..X.",Z:"XXX..X.X.X..XXX",
  0:"XXXX.XX.XX.XXXX",1:".X.XX..X..X.XXX",2:"XX...X.X.X..XXX",3:"XX...X.X...XXX.",4:"X.XX.XXXX..X..X",5:"XXXX..XX...XXX.",6:".XXX..XXXX.XXXX",7:"XXX..X.X..X..X.",8:"XXXX.XXXXX.XXXX",9:"XXXX.XXXX..XXX.",
- ':':"....X.....X....",'!':".X..X..X.....X.",'+':"....X.XXX.X....",'-':"......XXX......",'.':".............X.",'/':"..X..X.X.X..X..",'%':"X.X..X.X.X..X.X",'^':".X.X.X.........",'v':".........X.X.X.",'=':"...XXX...XXX...",'<':"..X.X.X...X...X",'>':"X...X...X.X.X.."};
+ ':':"....X.....X....",'?':"XXX..X.X.....X.",',':"..........X.X..",'!':".X..X..X.....X.",'+':"....X.XXX.X....",'-':"......XXX......",'.':".............X.",'/':"..X..X.X.X..X..",'%':"X.X..X.X.X..X.X",'^':".X.X.X.........",'v':".........X.X.X.",'=':"...XXX...XXX...",'<':"..X.X.X...X...X",'>':"X...X...X.X.X.."};
 
 const EnGhoul=0,EnBat=1,EnEye=2,EnBrute=3,EnBoss=4;
 /* then four weapons (level 0 means you don't have it yet) and six items you can buy once */
@@ -329,23 +344,30 @@ const S={
 /* ---------- the game, as in spud_arena.c ---------- */
 const g={st:'title',back_to:'play',tick:0,px:0,py:0,fx:1,fy:0,hp:0,maxhp:12,inv:0,gun_cool:0,regen_t:0,soul_snd:0,up:false,down:false,left:false,right:false,
  wave:0,wave_t:0,spawn_t:0,souls:0,harvested:0,kills:0,best_wave:0,best_kills:0,msg_t:0,shake:0,boss_wave:false,boss_out:false,new_best:false,msg:'',
- lvl:new Array(UP_COUNT).fill(0),offer:[0,0,0],sold:[false,false,false],held:[false,false,false],sel:0,rerolls:0,shop_lock:0,pick:0,ch:0,leech:0,xp:0,plevel:0,lv_ups:0,lv_offer:[0,0,0],harvest:0,last_harvest:0,bonus:new Array(UP_COUNT).fill(0),en:[],peas:[],seeds:[],so:[],sp:[],pf:[],bm:[],wcool:[0,0,0,0]};
+ lvl:new Array(UP_COUNT).fill(0),offer:[0,0,0],sold:[false,false,false],held:[false,false,false],sel:0,rerolls:0,shop_lock:0,pick:0,ch:0,leech:0,xp_carry:0,sprouted:false,still:0,tx:0,ty:0,tot_cool:0,ember_t:0,em:[],xp:0,plevel:0,lv_ups:0,lv_offer:[0,0,0],harvest:0,last_harvest:0,bonus:new Array(UP_COUNT).fill(0),en:[],peas:[],seeds:[],so:[],sp:[],pf:[],bm:[],wcool:[0,0,0,0]};
 const mk=(n,f)=>Array.from({length:n},f);
 function say(m){g.msg=m.slice(0,23);g.msg_t=50}
 
 /* an upgrade's level with what the items add or take away; can go below zero */
-const eff=k=>g.lvl[k]+g.bonus[k];
+function eff(k){
+ let v=g.lvl[k]+g.bonus[k];
+ if(k===UpDamage&&g.ch===ChLeech&&g.hp*2<g.maxhp)v+=1;
+ if(k===UpRate&&g.ch===ChCouch&&g.still<COUCH_STILL)v-=2;
+ return v;
+}
+/* the couch potato has sat down: everything fires half again as fast */
+const couch_boost=()=>g.ch===ChCouch&&g.still>=COUCH_STILL;
 const at_least=(v,lo)=>v<lo?lo:v;
 /* XP needed for the next level */
 const xp_need=()=>12+12*g.plevel;
 /* souls into the pocket; they count as XP too. Every level: +1 max HP and a free upgrade after the wave */
-function gain_souls(v){g.souls+=v;g.harvested+=v;g.xp+=g.ch===ChScholar?2*v:v;while(g.xp>=xp_need()){g.xp-=xp_need();g.plevel++;g.lv_ups++;g.maxhp++;g.hp++}}
+function gain_souls(v){g.souls+=v;g.harvested+=v;if(g.ch===ChScholar)g.xp+=2*v;else if(g.ch===ChMerchant){g.xp+=idiv(v+g.xp_carry,2);g.xp_carry=(v+g.xp_carry)%2}else g.xp+=v;while(g.xp>=xp_need()){g.xp-=xp_need();g.plevel++;g.lv_ups++;g.maxhp++;g.hp++}}
 const pea_damage=()=>at_least(3+(g.lvl[WpPea]>1?g.lvl[WpPea]-1:0)+eff(UpDamage),1);
 const fire_delay=()=>at_least(16-2*eff(UpRate),4);
 const gun_range=()=>at_least(46+12*eff(UpRange),24);
 const walk_speed=()=>{const v=Math.fround(0.95+0.12*eff(UpSpeed));return v<0.5?0.5:v};
 const magnet=()=>at_least(12+10*eff(UpMagnet),6);
-const up_cost=k=>{const c=idiv(UP_COST[k]*(2+g.lvl[k])*(4+g.wave),8);return g.ch===ChMerchant?idiv(c*4,5):c};
+const up_cost=k=>{const c=idiv(UP_COST[k]*(2+g.lvl[k])*(4+g.wave),8);return g.ch===ChMerchant?idiv(c*17,20):g.ch===ChScholar?idiv(c*6,5):c};
 const reroll_cost=()=>g.ch===ChMerchant&&g.rerolls===0?0:2+g.rerolls+idiv(g.wave,4);
 const wave_frames=w=>{let s=18+w;if(s>36)s=36;return s*FPS};
 
@@ -353,7 +375,7 @@ function best_load(){try{const v=JSON.parse(localStorage.getItem('spudArenaFlipp
 function best_save(){try{localStorage.setItem('spudArenaFlipperBest',JSON.stringify([g.best_wave,g.best_kills]))}catch(_){}}
 
 function clear_field(){
- g.en=mk(MAX_ENEMIES,()=>({x:0,y:0,vx:0,vy:0,hp:0,maxhp:0,cool:0,hit:0,orb:0,w:0,h:0,kind:0,alive:false}));
+ g.en=mk(MAX_ENEMIES,()=>({x:0,y:0,vx:0,vy:0,hp:0,maxhp:0,cool:0,hit:0,orb:0,chcool:0,w:0,h:0,kind:0,alive:false}));
  g.peas=mk(MAX_PEAS,()=>({x:0,y:0,vx:0,vy:0,life:0,pierce:0,last:0,dmg:0,kind:0,tx:0,ty:0,alive:false}));
  g.seeds=mk(MAX_SEEDS,()=>({x:0,y:0,vx:0,vy:0,life:0,pierce:0,last:0,alive:false}));
  g.so=mk(MAX_SOULS,()=>({x:0,y:0,value:0,alive:false}));
@@ -361,23 +383,25 @@ function clear_field(){
  g.pf=mk(MAX_PUFFS,()=>({x:0,y:0,t:0}));
  g.bm=mk(MAX_BOOMS,()=>({x:0,y:0,r:0,t:0}));
  g.wcool=[0,0,0,0];
+ g.em=mk(MAX_EMBERS,()=>({x:0,y:0,t:0}));
 }
 function start_wave(){
  clear_field();
  g.wave++;g.wave_t=wave_frames(g.wave);g.spawn_t=20;
  g.boss_wave=(g.wave===10||g.wave===LAST_WAVE);g.boss_out=false;
- g.hp=g.maxhp;g.inv=30;g.px=60;g.py=34;
+ if(g.ch!==ChLeech||g.wave===1)g.hp=g.maxhp; /* every wave starts with full health, except for the leech */
+ g.inv=30;g.px=60;g.py=34;g.tx=g.px-9;g.ty=g.py+1;g.tot_cool=20;g.still=0;g.ember_t=0;
  say(g.boss_wave?'WAVE '+g.wave+': BOSS!':'WAVE '+g.wave);
 }
 function game_reset(){
  g.wave=0;g.souls=0;g.harvested=0;g.kills=0;g.maxhp=12;g.soul_snd=0;g.gun_cool=10;g.regen_t=0;g.fx=1;g.fy=0;g.shake=0;g.new_best=false;
- g.lvl.fill(0);g.held=[false,false,false];g.harvest=0;g.last_harvest=0;g.bonus.fill(0);g.xp=0;g.plevel=0;g.lv_ups=0;start_wave();
+ g.lvl.fill(0);g.held=[false,false,false];g.harvest=0;g.last_harvest=0;g.bonus.fill(0);g.xp=0;g.xp_carry=0;g.sprouted=false;g.leech=0;g.plevel=0;g.lv_ups=0;start_wave();
 }
 function puff(x,y){for(const p of g.pf)if(p.t<=0){p.x=x;p.y=y;p.t=8;return}}
 function drop_soul(x,y,value){for(const s of g.so)if(!s.alive){s.alive=true;s.x=x;s.y=y;s.value=value;return}gain_souls(value)}
 function enemy_init(e,k,x,y){
  const base_hp=[4,3,6,14,150];
- Object.assign(e,{x,y,vx:0,vy:0,hp:0,maxhp:0,cool:0,hit:0,orb:0,w:0,h:0,kind:k,alive:true});
+ Object.assign(e,{x,y,vx:0,vy:0,hp:0,maxhp:0,cool:0,hit:0,orb:0,chcool:0,w:0,h:0,kind:k,alive:true});
  /* monsters get tougher every wave, and faster toward the end */
  const w1=g.wave-1;let scale=1+0.1*w1+0.019*w1*w1;
  if(k===EnBoss)scale=g.wave>=LAST_WAVE?BOSS_HP_20:BOSS_HP_10;
@@ -443,7 +467,10 @@ function end_wave(){
  for(const s of g.so)if(s.alive)gain_souls(s.value)
  clear_field();
  /* Harvest: souls for every wave you survive, and the harvest grows a little each time */
- g.last_harvest=g.harvest;g.souls+=g.harvest;g.harvested+=g.harvest;
+ g.last_harvest=g.harvest;
+ /* the merchant's interest: a soul for every ten in your pocket, five at most */
+ if(g.ch===ChMerchant){const interest=Math.min(idiv(g.souls,10),5);g.souls+=interest;g.harvested+=interest;g.last_harvest+=interest}
+ g.souls+=g.harvest;g.harvested+=g.harvest;
  if(g.harvest>0)g.harvest+=idiv(g.harvest,10)>1?idiv(g.harvest,10):1;
  if(g.wave>=LAST_WAVE){g.st='win';g.tick=0;record();S.win();return}
  S.clear();
@@ -469,7 +496,7 @@ function game_over(){g.st='over';g.tick=0;record();S.over()}
 function kill_enemy(e){
  const worth=[1,1,2,3,30];
  e.alive=false;g.kills++;
- if(g.ch===ChLeech&&++g.leech>=8){g.leech=0;if(g.hp<g.maxhp)g.hp++}
+ if(g.ch===ChLeech&&++g.leech>=5){g.leech=0;if(g.hp<g.maxhp)g.hp++}
  puff(Math.trunc(e.x+idiv(e.w,2)),Math.trunc(e.y+idiv(e.h,2)));
  if(e.kind===EnBoss){for(let i=0;i<10;i++)drop_soul(e.x+rndf(0,14),e.y+rndf(0,12),3)}
  else drop_soul(e.x+idiv(e.w,2)-1,e.y+idiv(e.h,2)-1,worth[e.kind]);
@@ -486,7 +513,7 @@ function weapon_delay(base,per_level,w){const d=idiv((base-per_level*(g.lvl[w]-1
 const RAY=[[100,0],[92,38],[71,71],[38,92],[0,100],[-38,92],[-71,71],[-92,38],[-100,0],[-92,-38],[-71,-71],[-38,-92],[0,-100],[38,-92],[71,-71],[92,-38]];
 function weapons(){
  const cx=g.px+3,cy=g.py+3,bonus=eff(UpDamage);
- for(let w=0;w<4;w++)if(g.wcool[w]>0)g.wcool[w]--;
+ for(let w=0;w<4;w++){if(g.wcool[w]>0)g.wcool[w]--;if(couch_boost()&&(g.tick&1)&&g.wcool[w]>0)g.wcool[w]--}
  /* carrots: slow, and they go through every monster on the way */
  if(g.lvl[WpCarrot]>0&&g.wcool[0]===0){
   const t=nearest(cx,cy,gun_range()+20);
@@ -513,7 +540,7 @@ function onions(){
  for(const e of g.en)if(e.orb>0)e.orb--;
  for(let k=0;k<n;k++){const [ox,oy]=onion_pos(k);
   for(const e of g.en){if(!e.alive||e.orb>0)continue;
-   if(ox+3>e.x&&ox-2<e.x+e.w&&oy+3>e.y&&oy-2<e.y+e.h){e.hp-=at_least(2+n+eff(UpDamage),1);e.hit=3;e.orb=15;if(e.hp<=0)kill_enemy(e)}}
+   if(ox+3>e.x&&ox-2<e.x+e.w&&oy+3>e.y&&oy-2<e.y+e.h){e.hp-=at_least(2+n+eff(UpDamage),1);e.hit=3;e.orb=couch_boost()?10:15;if(e.hp<=0)kill_enemy(e)}}
  }
 }
 function blast(x,y,r,dmg){
@@ -523,7 +550,7 @@ function blast(x,y,r,dmg){
 /* the pea gun aims at the nearest monster in range and fires by itself */
 function shoot(){
  if(g.lvl[WpPea]===0)return; /* you started with another weapon and haven't bought the pea gun */
- if(g.gun_cool>0){g.gun_cool--;return}
+ if(g.gun_cool>0){g.gun_cool--;if(couch_boost()&&(g.tick&1)&&g.gun_cool>0)g.gun_cool--;return}
  const cx=g.px+3,cy=g.py+3,r=gun_range();let best=r*r,tgt=null;
  for(const e of g.en){if(!e.alive)continue;const dx=e.x+e.w/2-cx,dy=e.y+e.h/2-cy,d=dx*dx+dy*dy;if(d<best){best=d;tgt=e}}
  if(!tgt)return;
@@ -531,6 +558,34 @@ function shoot(){
  const a=Math.atan2(dy,dx),n=1+at_least(eff(UpMulti),0);
  for(let k=0;k<n;k++){const aa=a+(k-(n-1)/2)*0.22;new_shot(ShPea,cx-1,cy-1,Math.cos(aa)*2.6,Math.sin(aa)*2.6,r/2.6+2,pea_damage(),at_least(eff(UpPierce),0))}
  g.fx=dx/d;g.fy=dy/d;g.gun_cool=fire_delay();
+}
+/* the twins' tater tot trails behind you and shoots peas of its own, a bit slower than you */
+function tot(){
+ const dx=g.px+1-g.tx,dy=g.py+1-g.ty,d=Math.sqrt(dx*dx+dy*dy);
+ if(d>9){const step=d-9>1.6?1.6:d-9;g.tx+=dx/d*step;g.ty+=dy/d*step}
+ if(g.tot_cool>0){g.tot_cool--;return}
+ const cx=g.tx+2,cy=g.ty+2,r=gun_range(),t=nearest(cx,cy,r);
+ if(!t)return;
+ const ex=t.x+t.w/2-cx,ey=t.y+t.h/2-cy;let ed=Math.sqrt(ex*ex+ey*ey);if(ed<0.01)ed=0.01;
+ new_shot(ShPea,cx-1,cy-1,ex/ed*2.6,ey/ed*2.6,r/2.6+2,pea_damage(),at_least(eff(UpPierce),0));
+ g.tot_cool=idiv(fire_delay()*5,4);
+}
+/* the hot potato drops fire while it walks; a monster standing in it burns every 12 frames */
+function embers(walked){
+ if(walked&&++g.ember_t>=6){
+  g.ember_t=0;
+  let k=0;for(let i=0;i<MAX_EMBERS;i++)if(g.em[i].t<g.em[k].t)k=i; /* a free one, or else the oldest */
+  g.em[k].x=Math.trunc(g.px)+3;g.em[k].y=Math.trunc(g.py)+5;g.em[k].t=60;
+ }
+ const dmg=at_least(2+idiv(g.wave,3)+idiv(eff(UpDamage),2),1);
+ for(const m of g.em){
+  if(m.t<=0)continue;
+  m.t--;
+  for(const e of g.en){
+   if(!e.alive||e.chcool>0)continue;
+   if(m.x+2>e.x&&m.x-1<e.x+e.w&&m.y+2>e.y&&m.y-2<e.y+e.h){e.hp-=dmg;e.hit=3;e.chcool=12;if(e.hp<=0)kill_enemy(e)}
+  }
+ }
 }
 function move_enemy(e){
  const cx=e.x+e.w/2,cy=e.y+e.h/2,dx=g.px+3-cx,dy=g.py+3-cy;let d=Math.sqrt(dx*dx+dy*dy);if(d<0.01)d=0.01;
@@ -557,10 +612,17 @@ function move_enemy(e){
  }
  e.x=clampf(e.x,0,SCREEN_W-e.w);e.y=clampf(e.y,TOP,SCREEN_H-e.h);
  if(e.hit>0)e.hit--;
+ if(e.chcool>0)e.chcool--;
  /* touching the potato hurts */
  if(g.px+1<e.x+e.w&&g.px+6>e.x&&g.py+1<e.y+e.h&&g.py+6>e.y){
   const dmg=(e.kind===EnBoss||e.kind===EnBrute)?2:1+(g.wave>=13?1:0);
   hurt(dmg);
+  if(g.ch===ChTank&&e.chcool===0){
+   /* the tank's thorns: the monster is hurt too, and thrown back unless it's the boss */
+   e.hp-=2+idiv(g.wave,4)+at_least(eff(UpArmor),0);e.hit=3;e.chcool=30;
+   if(e.kind!==EnBoss){e.x=clampf(e.x-ux*10,0,SCREEN_W-e.w);e.y=clampf(e.y-uy*10,TOP,SCREEN_H-e.h)}
+   if(e.hp<=0)kill_enemy(e);
+  }
  }
 }
 /* monsters push each other apart a little, so they don't melt into one */
@@ -586,6 +648,8 @@ function game_update(){
  if(mx!==0&&my!==0){mx*=0.7071;my*=0.7071}
  let sp=walk_speed();
  g.px=clampf(g.px+mx*sp,0,SCREEN_W-7);g.py=clampf(g.py+my*sp,TOP,SCREEN_H-7);
+ const walked=mx!==0||my!==0;
+ if(walked)g.still=0;else if(g.still<1000)g.still++;
  if(g.inv>0)g.inv--;
  if(eff(UpRegen)>0&&g.hp<g.maxhp&&++g.regen_t>=at_least(12-2*eff(UpRegen),2)*FPS){g.regen_t=0;g.hp++}
  /* the wave clock and new monsters */
@@ -606,6 +670,8 @@ function game_update(){
  }
  for(const s of g.sp){if(!s.alive)continue;keep_away(s);if(--s.t<=0){s.alive=false;const e=free_enemy();if(e)enemy_init(e,s.kind,s.x,s.y)}}
  shoot();weapons();onions();
+ if(g.ch===ChTwins)tot();
+ if(g.ch===ChHot)embers(walked);
  for(const b of g.bm)if(b.t>0)b.t--;
  /* peas, carrots, popcorn and beet bombs */
  for(const s of g.peas){
@@ -629,7 +695,7 @@ function game_update(){
  }
  /* monsters */
  let boss_alive=false;
- for(const e of g.en){if(!e.alive)continue;move_enemy(e);if(e.kind===EnBoss)boss_alive=true}
+ for(const e of g.en){if(!e.alive)continue;move_enemy(e);if(e.alive&&e.kind===EnBoss)boss_alive=true}
  separate();
  /* seeds */
  for(const s of g.seeds){
@@ -646,6 +712,12 @@ function game_update(){
   if(d<4){s.alive=false;gain_souls(s.value);if(g.soul_snd===0){S.soul();g.soul_snd=6}}
   else if(d<mr){s.x+=dx/d*1.6;s.y+=dy/d*1.6}
  }
+ if(g.hp<=0&&g.ch===ChSpud&&!g.sprouted){
+  /* Spud sprouts back once, with a blast that clears the monsters around it */
+  g.sprouted=true;g.hp=at_least(idiv(g.maxhp,2),1);g.inv=60;g.shake=10;
+  blast(Math.trunc(g.px)+3,Math.trunc(g.py)+3,30,10+2*g.wave);
+  say('SPROUTED BACK!');S.weapon();
+ }
  if(g.hp<=0){g.hp=0;game_over();return}
  if(g.boss_wave&&g.boss_out&&!boss_alive){for(const e of g.en)if(e.alive)kill_enemy(e);if(g.wave<LAST_WAVE)S.bossdown();end_wave()}
 }
@@ -653,13 +725,12 @@ function game_update(){
 /* the character's strengths and weaknesses, when the run starts */
 function apply_char(){
  switch(g.ch){
- case ChRunner:g.bonus[UpSpeed]+=2;g.bonus[UpMagnet]+=1;g.maxhp-=3;break;
- case ChTank:g.maxhp+=8;g.bonus[UpArmor]+=1;g.bonus[UpSpeed]-=1;break;
- case ChScholar:g.bonus[UpDamage]-=1;break;
- case ChMerchant:g.bonus[UpRate]-=1;break;
- case ChLeech:g.maxhp-=4;break;
+ case ChHot:g.bonus[UpSpeed]+=1;g.maxhp-=3;break;
+ case ChTank:g.maxhp+=3;g.bonus[UpSpeed]-=1;break;
+ case ChTwins:g.bonus[UpDamage]-=1;break;
+ /* the others change the rules instead of the numbers */
  }
- g.hp=g.maxhp;g.leech=0;
+ g.hp=g.maxhp;
 }
 function apply_up(u){
  g.lvl[u]++;if(u===UpHealth)g.maxhp+=3;if(u===UpHarvest)g.harvest+=4;
@@ -786,6 +857,19 @@ function draw_arena(){
   dot(p.x-r+ox,p.y);dot(p.x+r+ox,p.y);dot(p.x+ox,p.y-r);dot(p.x+ox,p.y+r);
   if(r>2){dot(p.x-r+2+ox,p.y-r+2);dot(p.x+r-2+ox,p.y+r-2);dot(p.x-r+2+ox,p.y+r-2);dot(p.x+r-2+ox,p.y-r+2)}
  }
+ /* the hot potato's trail of fire */
+ if(g.ch===ChHot)for(let i=0;i<MAX_EMBERS;i++){
+  const m=g.em[i];if(m.t<=0)continue;
+  const x=m.x+ox,y=m.y,fl=((g.tick+i*3)>>2)&1;
+  dot(x,y);
+  if(m.t>10){dot(x-1,y);dot(x+1,y);dot(x,y-1);dot(x+(fl?1:-1),y-1);dot(x+(fl?1:0),y-2)}
+ }
+ /* the twins' tater tot */
+ if(g.ch===ChTwins){
+  const x=Math.trunc(g.tx)+ox,y=Math.trunc(g.ty);
+  set_color(0);boxf(x-1,y-1,7,7);set_color(1);
+  spr(SPR_TOT,x,y,g.fx<0);
+ }
  /* the potato blinks while it can't be hurt */
  if(g.inv===0||((g.tick>>1)&1)){
   const walking=g.up||g.down||g.left||g.right,s=(walking&&((g.tick>>2)&1))?SPR_POTATO2:SPR_POTATO;
@@ -795,6 +879,8 @@ function draw_arena(){
   /* the pea gun points where it shoots */
   dot(x+3+Math.trunc(g.fx*5),y+3+Math.trunc(g.fy*5));
   dot(x+3+Math.trunc(g.fx*4),y+3+Math.trunc(g.fy*4));
+  /* the couch potato has sat down: there's its couch */
+  if(couch_boost()){hline(x-2,y+8,x+8);for(let j=5;j<=8;j++){dot(x-2,y+j);dot(x+8,y+j)}}
  }
 }
 function draw_title(){
@@ -822,23 +908,21 @@ function draw_level(){
  text_c(UP_DESC[g.lv_offer[g.sel]],47,1);
  boxf(1,54,126,10);set_color(0);text_c('OK = TAKE IT',56,1);set_color(1);
 }
-/* the character screen: six potatoes in two rows of three */
+/* the character screen: eight potatoes in a row, and what the chosen one does */
 function draw_char(){
  text_c('PICK YOUR POTATO',1,1);
  for(let x=0;x<SCREEN_W;x+=2)dot(x,8);
  for(let i=0;i<CH_COUNT;i++){
-  const x=4+(i%3)*21,y=11+idiv(i,3)*16;
-  frame(x,y,17,14);
-  if(i===g.ch)frame(x+1,y+1,15,12);
-  spr(CH_ICON[i],x+4,y+3,false);
+  const x=i*16,y=12;
+  frame(x,y,15,15);
+  if(i===g.ch){frame(x+1,y+1,13,13);if((g.tick>>3)&1){dot(x+7,y-2);boxf(x+6,y-3,3,1)}}
+  spr(CH_ICON[i],x+3,y+3,false);
  }
- /* the chosen one, on the right */
- const bx=70;
- text(CH_NAME[g.ch],bx,13,1);
- text_c(CH_PLUS[g.ch],46,1);
- text_c(CH_MINUS[g.ch],52,1);
- text('D-PAD: CHOOSE',bx,23,1);
- if((g.tick>>4)&1)text('OK = NEXT',bx,31,1);
+ text_c(CH_NAME[g.ch],29,1);
+ text_c(CH_TEXT[g.ch][0],36,1);
+ text_c(CH_TEXT[g.ch][1],42,1);
+ text_c(CH_TEXT[g.ch][2],49,1);
+ if((g.tick>>4)&1)text_c('OK = NEXT',58,1);
 }
 /* before wave 1: pick the weapon you start with */
 function draw_pick(){
@@ -857,7 +941,7 @@ function draw_pick(){
 }
 function box_panel(x,y,w,h){set_color(0);boxf(x,y,w,h);set_color(1);frame(x,y,w,h);frame(x+2,y+2,w-4,h-4)}
 function draw_shop(){
- text(g.last_harvest>0?'W'+g.wave+' DONE  HARVEST +'+g.last_harvest:'WAVE '+g.wave+' DONE',0,1,1);
+ text(g.last_harvest>0?'W'+g.wave+' DONE  '+(g.ch===ChMerchant?'INCOME':'HARVEST')+' +'+g.last_harvest:'WAVE '+g.wave+' DONE',0,1,1);
  const sl=String(g.souls),w=text_w(sl,1);text(sl,SCREEN_W-w,1,1);spr(SPR_SOUL,SCREEN_W-w-5,2,false);
  for(let x=0;x<SCREEN_W;x+=2)dot(x,8);
  for(let i=0;i<3;i++){
@@ -946,12 +1030,7 @@ function handle(k,type){
   switch(g.st){
   case 'title':if(k==='ok'){game_reset();g.st='char';S.move()}break;
   case 'char':
-   if(k==='left'||k==='right'||k==='up'||k==='down'){
-    if(k==='left')g.ch=(g.ch+CH_COUNT-1)%CH_COUNT;
-    if(k==='right')g.ch=(g.ch+1)%CH_COUNT;
-    if(k==='up'||k==='down')g.ch=(g.ch+3)%CH_COUNT;
-    S.move();
-   }
+   if(k==='left'||k==='right'){g.ch=(g.ch+(k==='right'?1:CH_COUNT-1))%CH_COUNT;S.move()}
    if(k==='ok'){g.st='pick';S.move()}
    break;
   case 'pick':

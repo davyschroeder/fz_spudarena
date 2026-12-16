@@ -47,12 +47,22 @@
 #define BOSS_HP_20 10.0f
 #define BOSS_SPAWN_PCT 70
 #endif
-/* the six potatoes you can play, each with something good and something bad */
-typedef enum { ChSpud, ChRunner, ChTank, ChScholar, ChMerchant, ChLeech, CH_COUNT } CharKind;
-static const char* const CH_NAME[CH_COUNT] = {"SPUD", "RUNNER", "TANK", "SCHOLAR", "MERCHANT", "LEECH"};
-static const char* const CH_PLUS[CH_COUNT] = {"NO STRENGTHS", "+2 SPEED +1 MAGNET", "+8 MAX HP +1 ARMOR", "SOULS GIVE DOUBLE XP",
-                                             "SHOP -20%  FIRST REROLL FREE", "EVERY 8TH KILL HEALS 1 HP"};
-static const char* const CH_MINUS[CH_COUNT] = {"AND NO WEAKNESSES", "-3 MAX HP", "-1 SPEED", "-1 DAMAGE", "-1 RATE", "-4 MAX HP"};
+/* the eight potatoes you can play: each one plays by a rule of its own */
+typedef enum { ChSpud, ChHot, ChCouch, ChTank, ChTwins, ChScholar, ChMerchant, ChLeech, CH_COUNT } CharKind;
+static const char* const CH_NAME[CH_COUNT] = {"SPUD", "HOT POTATO", "COUCH POTATO", "TANK", "TWINS", "SCHOLAR", "MERCHANT", "LEECH"};
+/* two lines on what makes it special, and one on what it pays for that */
+static const char* const CH_TEXT[CH_COUNT][3] = {
+    {"MASHED? SPROUTS BACK ONCE", "WITH HALF HP AND A BIG BLAST", "NO WEAKNESS"},
+    {"LEAVES A TRAIL OF FIRE", "THAT BURNS MONSTERS. +1 SPEED", "BUT -3 MAX HP"},
+    {"SIT STILL FOR A SECOND AND", "YOUR WEAPONS FIRE 50% FASTER", "BUT WALKING: -2 RATE"},
+    {"THORNS: MONSTERS THAT TOUCH", "YOU GET HURT AND THROWN BACK", "+3 MAX HP BUT -1 SPEED"},
+    {"A TATER TOT FOLLOWS YOU", "AND SHOOTS PEAS TOO", "BUT -1 DAMAGE"},
+    {"SOULS GIVE DOUBLE XP: TWICE", "AS MANY FREE UPGRADES", "BUT THE SHOP COSTS 20% MORE"},
+    {"SHOP 15% OFF, 1ST REROLL FREE", "INTEREST ON SOULS YOU KEEP", "BUT SOULS GIVE HALF XP"},
+    {"EVERY 5TH KILL HEALS 1 HP", "BELOW HALF HP: +1 DAMAGE", "BUT WAVES DO NOT REFILL HP"},
+};
+#define COUCH_STILL 30 /* frames without walking before the couch potato counts as sitting */
+#define MAX_EMBERS 12
 #define BEST_PATH APP_DATA_PATH("best.bin")
 
 /* ---------- sprites: X is a dark pixel, o a light pixel, . is left alone ---------- */
@@ -104,15 +114,18 @@ static const char* const ICONS[][9] = {
     {"....X....", "...XXX...", "..XXXXX..", ".XXXXXXX.", "XXXXXXXXX", "X.......X", ".XXXXXXX.", ".........", "........."}, /* pot lid */
 };
 
-/* the six characters' faces, 9 by 9 */
+/* the eight characters' faces, 9 by 9 */
 static const char* const CH_ICON[CH_COUNT][9] = {
     {".........", "..XXXXX..", ".XXXXXXX.", "XX.XXX.XX", "XXXXXXXXX", "XXX...XXX", ".XXXXXXX.", "..XXXXX..", "..X...X.."}, /* spud */
-    {"....XXXX.", "X..XXXXXX", "..XX.XX.X", "XXXXXXXXX", "..XXX..XX", "X..XXXXX.", "...XXXX..", "..X..X...", ".X....X.."}, /* runner */
+    {"..X...X..", ".X..X..X.", "..XXXXX..", ".XXXXXXX.", "XX.XXX.XX", "XXXXXXXXX", "XXX...XXX", ".XXXXXXX.", "..XXXXX.."}, /* hot potato */
+    {"...XXX...", "..XXXXX..", "..X.X.X..", "..XXXXX..", "X.XXXXX.X", "XXXXXXXXX", "XXXXXXXXX", "X.......X", "X.......X"}, /* couch potato */
     {"XXXXXXXXX", "X.XXXXX.X", "XXXXXXXXX", "XX.XXX.XX", "XXXXXXXXX", "XXX...XXX", "XXXXXXXXX", ".XXXXXXX.", ".XX...XX."}, /* tank */
+    {".........", ".XXX.....", "XXXXX....", "X.X.X....", "XXXXX.XXX", "XXXXX.X.X", ".XXX..XXX", ".X.X...X.", "........."}, /* twins */
     {".........", "..XXXXX..", ".XXXXXXX.", "X...X...X", "X.X.X.X.X", "X...X...X", "XXXXXXXXX", ".XXXXXXX.", "..X...X.."}, /* scholar */
     {"...XXX...", "..XXXXX..", "XXXXXXXXX", ".X.XXX.X.", ".XXXXXXX.", ".XX...XX.", ".XXXXXXX.", "..XXXXX..", "..X...X.."}, /* merchant */
     {".........", "..XXXXX..", ".XXXXXXX.", "XX.XXX.XX", "XXXXXXXXX", "XX.X.X.XX", "XXX.X.XXX", ".XXXXXXX.", "..X...X.."}, /* leech */
 };
+static const char* const SPR_TOT[] = {".XXX.", "XoXoX", "XXXXX", ".XXX.", ".X.X."};
 
 /* ---------- the 3x5 pixel font: 15 cells per glyph, row by row ---------- */
 static const char* glyph(char ch) {
@@ -154,6 +167,8 @@ static const char* glyph(char ch) {
     case '8': return "XXXX.XXXXX.XXXX";
     case '9': return "XXXX.XXXX..XXX.";
     case ':': return "....X.....X....";
+    case '?': return "XXX..X.X.....X.";
+    case ',': return "..........X.X..";
     case '!': return ".X..X..X.....X.";
     case '+': return "....X.XXX.X....";
     case '-': return "......XXX......";
@@ -212,6 +227,7 @@ static const uint8_t UP_MAX[UP_COUNT] = {6, 5, 4, 3, 3, 4, 5, 4, 3, 3, 5, 3, 3, 
 typedef struct {
     float x, y, vx, vy;
     int hp, maxhp, cool, hit, orb, w, h; /* orb: time until an onion ring can hurt it again */
+    int chcool; /* time until your character's fire or thorns can hurt it again */
     EnemyKind kind;
     bool alive;
 } Enemy;
@@ -264,6 +280,14 @@ typedef struct {
     int sel, rerolls, shop_lock; /* sel: 0-2 the cards, 3 Reroll, 4 Next wave */
     int pick; /* the weapon chosen before wave 1 */
     int ch, leech; /* the character you play, and kills since the leech last healed */
+    int xp_carry;  /* the merchant's half XP: the half soul left over */
+    bool sprouted; /* Spud has used its second life */
+    int still;     /* frames since you last walked (the couch potato sits down) */
+    float tx, ty;  /* the twins' tater tot */
+    int tot_cool, ember_t;
+    struct {
+        int x, y, t;
+    } em[MAX_EMBERS]; /* the hot potato's trail of fire */
     int xp, plevel, lv_ups; /* XP towards the next level, your level, free upgrades still to choose */
     uint8_t lv_offer[3];
     int harvest, last_harvest;   /* souls you get after every wave, and how many you got after the last one */
@@ -340,7 +364,14 @@ static void say(Game* g, const char* m) {
 /* ---------- numbers that follow from the upgrades ---------- */
 /* an upgrade's level with what the items add or take away; can go below zero */
 static int eff(const Game* g, int k) {
-    return g->lvl[k] + g->bonus[k];
+    int v = g->lvl[k] + g->bonus[k];
+    if(k == UpDamage && g->ch == ChLeech && g->hp * 2 < g->maxhp) v += 1;
+    if(k == UpRate && g->ch == ChCouch && g->still < COUCH_STILL) v -= 2;
+    return v;
+}
+/* the couch potato has sat down: everything fires half again as fast */
+static bool couch_boost(const Game* g) {
+    return g->ch == ChCouch && g->still >= COUCH_STILL;
 }
 static int at_least(int v, int lo) {
     return v < lo ? lo : v;
@@ -353,7 +384,13 @@ static int xp_need(const Game* g) {
 static void gain_souls(Game* g, int v) {
     g->souls += v;
     g->harvested += v;
-    g->xp += g->ch == ChScholar ? 2 * v : v;
+    if(g->ch == ChScholar)
+        g->xp += 2 * v;
+    else if(g->ch == ChMerchant) {
+        g->xp += (v + g->xp_carry) / 2;
+        g->xp_carry = (v + g->xp_carry) % 2;
+    } else
+        g->xp += v;
     while(g->xp >= xp_need(g)) {
         g->xp -= xp_need(g);
         g->plevel++;
@@ -380,7 +417,7 @@ static float magnet(const Game* g) {
 }
 static int up_cost(const Game* g, int k) {
     int c = UP_COST[k] * (2 + g->lvl[k]) * (4 + g->wave) / 8;
-    return g->ch == ChMerchant ? c * 4 / 5 : c;
+    return g->ch == ChMerchant ? c * 17 / 20 : g->ch == ChScholar ? c * 6 / 5 : c;
 }
 static int reroll_cost(const Game* g) {
     if(g->ch == ChMerchant && g->rerolls == 0) return 0;
@@ -427,6 +464,7 @@ static void clear_field(Game* g) {
     memset(g->pf, 0, sizeof(g->pf));
     memset(g->bm, 0, sizeof(g->bm));
     memset(g->wcool, 0, sizeof(g->wcool));
+    memset(g->em, 0, sizeof(g->em));
 }
 
 static void start_wave(Game* g) {
@@ -436,10 +474,15 @@ static void start_wave(Game* g) {
     g->spawn_t = 20;
     g->boss_wave = (g->wave == 10 || g->wave == LAST_WAVE);
     g->boss_out = false;
-    g->hp = g->maxhp; /* every wave starts with full health */
+    if(g->ch != ChLeech || g->wave == 1) g->hp = g->maxhp; /* every wave starts with full health, except for the leech */
     g->inv = 30;
     g->px = 60;
     g->py = 34;
+    g->tx = g->px - 9;
+    g->ty = g->py + 1;
+    g->tot_cool = 20;
+    g->still = 0;
+    g->ember_t = 0;
     char m[24];
     if(g->boss_wave)
         snprintf(m, sizeof(m), "WAVE %d: BOSS!", g->wave);
@@ -467,6 +510,9 @@ static void game_reset(Game* g) {
     memset(g->lvl, 0, sizeof(g->lvl));
     memset(g->held, 0, sizeof(g->held));
     g->xp = 0;
+    g->xp_carry = 0;
+    g->sprouted = false;
+    g->leech = 0;
     g->plevel = 0;
     g->lv_ups = 0;
     start_wave(g);
@@ -667,6 +713,13 @@ static void end_wave(Game* g, NotificationApp* n) {
     clear_field(g);
     /* Harvest: souls for every wave you survive, and the harvest grows a little each time */
     g->last_harvest = g->harvest;
+    if(g->ch == ChMerchant) {
+        /* interest: a soul for every ten in your pocket, five at most */
+        int interest = g->souls / 10 > 5 ? 5 : g->souls / 10;
+        g->souls += interest;
+        g->harvested += interest;
+        g->last_harvest += interest;
+    }
     g->souls += g->harvest;
     g->harvested += g->harvest;
     if(g->harvest > 0) g->harvest += g->harvest / 10 > 1 ? g->harvest / 10 : 1;
@@ -705,7 +758,7 @@ static void kill_enemy(Game* g, Enemy* e) {
     static const int worth[] = {1, 1, 2, 3, 30};
     e->alive = false;
     g->kills++;
-    if(g->ch == ChLeech && ++g->leech >= 8) {
+    if(g->ch == ChLeech && ++g->leech >= 5) {
         g->leech = 0;
         if(g->hp < g->maxhp) g->hp++;
     }
@@ -766,8 +819,10 @@ static const int8_t RAY[16][2] = {{100, 0}, {92, 38}, {71, 71}, {38, 92}, {0, 10
 static void weapons(Game* g) {
     float cx = g->px + 3, cy = g->py + 3;
     int bonus = eff(g, UpDamage);
-    for(int w = 0; w < 4; w++)
+    for(int w = 0; w < 4; w++) {
         if(g->wcool[w] > 0) g->wcool[w]--;
+        if(couch_boost(g) && (g->tick & 1) && g->wcool[w] > 0) g->wcool[w]--;
+    }
     /* carrots: slow, and they go through every monster on the way */
     if(g->lvl[WpCarrot] > 0 && g->wcool[0] == 0) {
         Enemy* t = nearest(g, cx, cy, gun_range(g) + 20);
@@ -823,7 +878,7 @@ static void onions(Game* g) {
             if(ox + 3 > e->x && ox - 2 < e->x + e->w && oy + 3 > e->y && oy - 2 < e->y + e->h) {
                 e->hp -= at_least(2 + n + eff(g, UpDamage), 1);
                 e->hit = 3;
-                e->orb = 15;
+                e->orb = couch_boost(g) ? 10 : 15;
                 if(e->hp <= 0) kill_enemy(g, e);
             }
         }
@@ -856,6 +911,7 @@ static void shoot(Game* g) {
     if(g->lvl[WpPea] == 0) return; /* you started with another weapon and haven't bought the pea gun */
     if(g->gun_cool > 0) {
         g->gun_cool--;
+        if(couch_boost(g) && (g->tick & 1) && g->gun_cool > 0) g->gun_cool--;
         return;
     }
     float cx = g->px + 3, cy = g->py + 3, r = gun_range(g), best = r * r;
@@ -881,6 +937,55 @@ static void shoot(Game* g) {
     g->fx = dx / d;
     g->fy = dy / d;
     g->gun_cool = fire_delay(g);
+}
+
+/* the twins' tater tot trails behind you and shoots peas of its own, a bit slower than you */
+static void tot(Game* g) {
+    float dx = g->px + 1 - g->tx, dy = g->py + 1 - g->ty, d = sqrtf(dx * dx + dy * dy);
+    if(d > 9) {
+        float step = d - 9 > 1.6f ? 1.6f : d - 9;
+        g->tx += dx / d * step;
+        g->ty += dy / d * step;
+    }
+    if(g->tot_cool > 0) {
+        g->tot_cool--;
+        return;
+    }
+    float cx = g->tx + 2, cy = g->ty + 2, r = gun_range(g);
+    Enemy* t = nearest(g, cx, cy, r);
+    if(!t) return;
+    float ex = t->x + t->w / 2.0f - cx, ey = t->y + t->h / 2.0f - cy, ed = sqrtf(ex * ex + ey * ey);
+    if(ed < 0.01f) ed = 0.01f;
+    new_shot(g, ShPea, cx - 1, cy - 1, ex / ed * 2.6f, ey / ed * 2.6f, r / 2.6f + 2, pea_damage(g), at_least(eff(g, UpPierce), 0));
+    g->tot_cool = fire_delay(g) * 5 / 4;
+}
+
+/* the hot potato drops fire while it walks; a monster standing in it burns every 12 frames */
+static void embers(Game* g, bool walked) {
+    if(walked && ++g->ember_t >= 6) {
+        g->ember_t = 0;
+        int k = 0;
+        for(int i = 0; i < MAX_EMBERS; i++)
+            if(g->em[i].t < g->em[k].t) k = i; /* a free one, or else the oldest */
+        g->em[k].x = (int)g->px + 3;
+        g->em[k].y = (int)g->py + 5;
+        g->em[k].t = 60;
+    }
+    int dmg = at_least(2 + g->wave / 3 + eff(g, UpDamage) / 2, 1);
+    for(int i = 0; i < MAX_EMBERS; i++) {
+        if(g->em[i].t <= 0) continue;
+        g->em[i].t--;
+        for(int j = 0; j < MAX_ENEMIES; j++) {
+            Enemy* e = &g->en[j];
+            if(!e->alive || e->chcool > 0) continue;
+            if(g->em[i].x + 2 > e->x && g->em[i].x - 1 < e->x + e->w && g->em[i].y + 2 > e->y && g->em[i].y - 2 < e->y + e->h) {
+                e->hp -= dmg;
+                e->hit = 3;
+                e->chcool = 12;
+                if(e->hp <= 0) kill_enemy(g, e);
+            }
+        }
+    }
 }
 
 static void move_enemy(Game* g, Enemy* e, NotificationApp* n) {
@@ -938,10 +1043,22 @@ static void move_enemy(Game* g, Enemy* e, NotificationApp* n) {
     e->x = clampf(e->x, 0, SCREEN_W - e->w);
     e->y = clampf(e->y, TOP, SCREEN_H - e->h);
     if(e->hit > 0) e->hit--;
+    if(e->chcool > 0) e->chcool--;
     /* touching the potato hurts */
     if(g->px + 1 < e->x + e->w && g->px + 6 > e->x && g->py + 1 < e->y + e->h && g->py + 6 > e->y) {
         int dmg = (e->kind == EnBoss || e->kind == EnBrute) ? 2 : 1 + (g->wave >= 13 ? 1 : 0);
         hurt(g, dmg, n);
+        if(g->ch == ChTank && e->chcool == 0) {
+            /* the tank's thorns: the monster is hurt too, and thrown back unless it's the boss */
+            e->hp -= 2 + g->wave / 4 + at_least(eff(g, UpArmor), 0);
+            e->hit = 3;
+            e->chcool = 30;
+            if(e->kind != EnBoss) {
+                e->x = clampf(e->x - ux * 10, 0, SCREEN_W - e->w);
+                e->y = clampf(e->y - uy * 10, TOP, SCREEN_H - e->h);
+            }
+            if(e->hp <= 0) kill_enemy(g, e);
+        }
     }
 }
 
@@ -990,6 +1107,11 @@ static void game_update(Game* g, NotificationApp* n) {
     float sp = walk_speed(g);
     g->px = clampf(g->px + mx * sp, 0, SCREEN_W - 7);
     g->py = clampf(g->py + my * sp, TOP, SCREEN_H - 7);
+    bool walked = (mx != 0 || my != 0);
+    if(walked)
+        g->still = 0;
+    else if(g->still < 1000)
+        g->still++;
     if(g->inv > 0) g->inv--;
     if(eff(g, UpRegen) > 0 && g->hp < g->maxhp && ++g->regen_t >= at_least(12 - 2 * eff(g, UpRegen), 2) * FPS) {
         g->regen_t = 0;
@@ -1037,6 +1159,8 @@ static void game_update(Game* g, NotificationApp* n) {
     shoot(g);
     weapons(g);
     onions(g);
+    if(g->ch == ChTwins) tot(g);
+    if(g->ch == ChHot) embers(g, walked);
     for(int i = 0; i < MAX_BOOMS; i++)
         if(g->bm[i].t > 0) g->bm[i].t--;
 
@@ -1083,7 +1207,7 @@ static void game_update(Game* g, NotificationApp* n) {
         Enemy* e = &g->en[i];
         if(!e->alive) continue;
         move_enemy(g, e, n);
-        if(e->kind == EnBoss) boss_alive = true;
+        if(e->alive && e->kind == EnBoss) boss_alive = true;
     }
     separate(g);
 
@@ -1122,6 +1246,16 @@ static void game_update(Game* g, NotificationApp* n) {
         }
     }
 
+    if(g->hp <= 0 && g->ch == ChSpud && !g->sprouted) {
+        /* Spud sprouts back once, with a blast that clears the monsters around it */
+        g->sprouted = true;
+        g->hp = at_least(g->maxhp / 2, 1);
+        g->inv = 60;
+        g->shake = 10;
+        blast(g, (int)g->px + 3, (int)g->py + 3, 30, 10 + 2 * g->wave);
+        say(g, "SPROUTED BACK!");
+        if(n) notification_message(n, &seq_weapon);
+    }
     if(g->hp <= 0) {
         g->hp = 0;
         game_over(g, n);
@@ -1138,30 +1272,21 @@ static void game_update(Game* g, NotificationApp* n) {
 /* the character's strengths and weaknesses, when the run starts */
 static void apply_char(Game* g) {
     switch(g->ch) {
-    case ChRunner:
-        g->bonus[UpSpeed] += 2;
-        g->bonus[UpMagnet] += 1;
+    case ChHot:
+        g->bonus[UpSpeed] += 1;
         g->maxhp -= 3;
         break;
     case ChTank:
-        g->maxhp += 8;
-        g->bonus[UpArmor] += 1;
+        g->maxhp += 3;
         g->bonus[UpSpeed] -= 1;
         break;
-    case ChScholar:
+    case ChTwins:
         g->bonus[UpDamage] -= 1;
         break;
-    case ChMerchant:
-        g->bonus[UpRate] -= 1;
-        break;
-    case ChLeech:
-        g->maxhp -= 4;
-        break;
-    default:
+    default: /* the others change the rules instead of the numbers */
         break;
     }
     g->hp = g->maxhp;
-    g->leech = 0;
 }
 
 /* what buying or getting an upgrade, weapon or item does */
@@ -1455,6 +1580,28 @@ static void draw_arena(Canvas* c, Game* g) {
             canvas_draw_dot(c, p->x + r - 2 + ox, p->y - r + 2);
         }
     }
+    /* the hot potato's trail of fire */
+    if(g->ch == ChHot)
+        for(int i = 0; i < MAX_EMBERS; i++) {
+            if(g->em[i].t <= 0) continue;
+            int x = g->em[i].x + ox, y = g->em[i].y, fl = ((g->tick + i * 3) >> 2) & 1;
+            canvas_draw_dot(c, x, y);
+            if(g->em[i].t > 10) {
+                canvas_draw_dot(c, x - 1, y);
+                canvas_draw_dot(c, x + 1, y);
+                canvas_draw_dot(c, x, y - 1);
+                canvas_draw_dot(c, x + (fl ? 1 : -1), y - 1);
+                canvas_draw_dot(c, x + (fl ? 1 : 0), y - 2);
+            }
+        }
+    /* the twins' tater tot */
+    if(g->ch == ChTwins) {
+        int x = (int)g->tx + ox, y = (int)g->ty;
+        canvas_set_color(c, ColorWhite);
+        canvas_draw_box(c, x - 1, y - 1, 7, 7);
+        canvas_set_color(c, ColorBlack);
+        spr(c, SPR_TOT, 5, x, y, g->fx < 0, false);
+    }
     /* the potato blinks while it can't be hurt */
     if(g->inv == 0 || ((g->tick >> 1) & 1)) {
         bool walking = g->up || g->down || g->left || g->right;
@@ -1467,6 +1614,12 @@ static void draw_arena(Canvas* c, Game* g) {
         /* the pea gun points where it shoots */
         canvas_draw_dot(c, x + 3 + (int)(g->fx * 5), y + 3 + (int)(g->fy * 5));
         canvas_draw_dot(c, x + 3 + (int)(g->fx * 4), y + 3 + (int)(g->fy * 4));
+        /* the couch potato has sat down: there's its couch */
+        if(couch_boost(g)) {
+            canvas_draw_line(c, x - 2, y + 8, x + 8, y + 8);
+            canvas_draw_line(c, x - 2, y + 5, x - 2, y + 8);
+            canvas_draw_line(c, x + 8, y + 5, x + 8, y + 8);
+        }
     }
 }
 
@@ -1521,23 +1674,27 @@ static void draw_level(Canvas* c, Game* g) {
     canvas_set_color(c, ColorBlack);
 }
 
-/* the character screen: six potatoes in two rows of three */
+/* the character screen: eight potatoes in a row, and what the chosen one does */
 static void draw_char(Canvas* c, Game* g) {
     text_c(c, "PICK YOUR POTATO", 1, 1);
     for(int x = 0; x < SCREEN_W; x += 2) canvas_draw_dot(c, x, 8);
     for(int i = 0; i < CH_COUNT; i++) {
-        int x = 4 + (i % 3) * 21, y = 11 + (i / 3) * 16;
-        canvas_draw_frame(c, x, y, 17, 14);
-        if(i == g->ch) canvas_draw_frame(c, x + 1, y + 1, 15, 12);
-        spr(c, CH_ICON[i], 9, x + 4, y + 3, false, false);
+        int x = i * 16, y = 12;
+        canvas_draw_frame(c, x, y, 15, 15);
+        if(i == g->ch) {
+            canvas_draw_frame(c, x + 1, y + 1, 13, 13);
+            if((g->tick >> 3) & 1) {
+                canvas_draw_dot(c, x + 7, y - 2);
+                canvas_draw_box(c, x + 6, y - 3, 3, 1);
+            }
+        }
+        spr(c, CH_ICON[i], 9, x + 3, y + 3, false, false);
     }
-    /* the chosen one, on the right */
-    int bx = 70;
-    text(c, CH_NAME[g->ch], bx, 13, 1);
-    text_c(c, CH_PLUS[g->ch], 46, 1);
-    text_c(c, CH_MINUS[g->ch], 52, 1);
-    text(c, "D-PAD: CHOOSE", bx, 23, 1);
-    if((g->tick >> 4) & 1) text(c, "OK = NEXT", bx, 31, 1);
+    text_c(c, CH_NAME[g->ch], 29, 1);
+    text_c(c, CH_TEXT[g->ch][0], 36, 1);
+    text_c(c, CH_TEXT[g->ch][1], 42, 1);
+    text_c(c, CH_TEXT[g->ch][2], 49, 1);
+    if((g->tick >> 4) & 1) text_c(c, "OK = NEXT", 58, 1);
 }
 
 /* before wave 1: pick the weapon you start with */
@@ -1589,7 +1746,7 @@ static void card_text(int u, char* b, size_t size) {
 static void draw_shop(Canvas* c, Game* g) {
     char b[32];
     if(g->last_harvest > 0)
-        snprintf(b, sizeof(b), "W%d DONE  HARVEST +%d", g->wave, g->last_harvest);
+        snprintf(b, sizeof(b), "W%d DONE  %s +%d", g->wave, g->ch == ChMerchant ? "INCOME" : "HARVEST", g->last_harvest);
     else
         snprintf(b, sizeof(b), "WAVE %d DONE", g->wave);
     text(c, b, 0, 1, 1);
@@ -1772,10 +1929,8 @@ static bool handle_input(Game* g, InputEvent* e, NotificationApp* n) {
             }
             break;
         case StChar:
-            if(e->key == InputKeyLeft || e->key == InputKeyRight || e->key == InputKeyUp || e->key == InputKeyDown) {
-                if(e->key == InputKeyLeft) g->ch = (g->ch + CH_COUNT - 1) % CH_COUNT;
-                if(e->key == InputKeyRight) g->ch = (g->ch + 1) % CH_COUNT;
-                if(e->key == InputKeyUp || e->key == InputKeyDown) g->ch = (g->ch + 3) % CH_COUNT;
+            if(e->key == InputKeyLeft || e->key == InputKeyRight) {
+                g->ch = (g->ch + (e->key == InputKeyRight ? 1 : CH_COUNT - 1)) % CH_COUNT;
                 if(n) notification_message(n, &seq_move);
             }
             if(e->key == InputKeyOk) {

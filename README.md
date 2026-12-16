@@ -2,7 +2,7 @@
 
 *A Harvest of Horror*, now on the Flipper Zero. You are a potato with a weapon of your choice: a pea gun, carrots, onion rings, popcorn or beet bombs. Survive twenty waves of monsters, harvest their souls and spend them on upgrades between the waves. The Flipper version of the [SNES homebrew Spud Arena](https://davyschroeder.nl/spud-arena.html), made for a 1-bit screen of 128 by 64 pixels.
 
-<img src="screenshots/title.png" alt="The title screen: SPUD ARENA, A HARVEST OF HORROR, and a potato chased by a ghoul" width="384"> <img src="screenshots/char.png" alt="Pick your potato: six characters in two rows, with the chosen one's strength and weakness" width="384"> <img src="screenshots/pick.png" alt="Pick your weapon: the pea gun, carrots, onion rings, popcorn and beet bombs, with the pea gun chosen" width="384">
+<img src="screenshots/title.png" alt="The title screen: SPUD ARENA, A HARVEST OF HORROR, and a potato chased by a ghoul" width="384"> <img src="screenshots/char.png" alt="Pick your potato: eight characters in a row, with what the chosen one does and what it pays for that" width="384"> <img src="screenshots/pick.png" alt="Pick your weapon: the pea gun, carrots, onion rings, popcorn and beet bombs, with the pea gun chosen" width="384">
 
 **Play it in your browser:** [davyschroeder.nl/spud-arena-flipper.html](https://davyschroeder.nl/spud-arena-flipper.html)
 
@@ -18,14 +18,21 @@
 - Too few souls for a card? The line under the cards switches between what the card does and TOO FEW SOULS. Press OK on it to hold it: a little lock shows, and the card stays through rerolls and in the next shop until you buy it or press OK again to let it go.
 - Waves 10 and 20 are boss waves: the Pumpkin King shoots rings of seeds and calls in ghouls, and while he's out even more monsters keep coming than in a normal wave. He's tough: 375 health in wave 10 and 1,500 in wave 20. The wave ends when he falls. Beat wave 20 and you've survived the harvest.
 
-| Potato | Good | Bad |
+Each of the eight potatoes plays by a rule of its own:
+
+| Potato | What makes it special | What it pays for that |
 |---|---|---|
-| Spud | nothing special | nothing special |
-| Runner | +2 Speed, +1 Magnet | −3 max health |
-| Tank | +8 max health, +1 Armor | −1 Speed |
-| Scholar | souls give double XP, so you level up faster | −1 Damage |
-| Merchant | the shop is 20% cheaper and the first reroll in every shop is free | −1 Rate |
-| Leech | every 8th kill heals 1 health | −4 max health |
+| Spud | mashed? It sprouts back once, with half its health and a blast that hits everything around it | nothing |
+| Hot Potato | leaves a trail of fire while it walks; monsters that step in it burn. +1 Speed | −3 max health |
+| Couch Potato | sit still for a second (a couch appears) and all your weapons fire 50% faster | −2 Rate while walking |
+| Tank | thorns: a monster that touches you is hurt too and thrown back (Armor makes them sharper). +3 max health | −1 Speed |
+| Twins | a tater tot follows you and shoots peas of its own | −1 Damage |
+| Scholar | souls give double XP, so twice as many free upgrades | the shop costs 20% more |
+| Merchant | the shop is 15% cheaper, the first reroll in every shop is free, and after every wave you get interest: 1 soul per 10 you kept, 5 at most | souls give half XP |
+| Leech | every 5th kill heals 1 health, and below half health you do +1 damage | waves don't refill your health |
+
+<img src="screenshots/hot.png" alt="The Hot Potato with a trail of small flames behind it" width="384"> <img src="screenshots/twins.png" alt="The Twins: the potato with its tater tot next to it" width="384">
+
 
 | Upgrade | What it does |
 |---|---|
