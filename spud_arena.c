@@ -18,6 +18,11 @@
  * The shop sells the five weapons (the ones you don't have yet, or a level up).
  * They all fire by themselves. And six items that each
  * change more than one thing, some for the better and some for the worse.
+ * Rare items change a rule (souls count 1.5 times, a blast every 8 seconds,
+ * garlic, a lucky clover, a second life, salt): one of each at most, and the
+ * higher your level, the more often the shop has one.
+ * A touch costs 1 to 8 health depending on the monster and the wave; Armor
+ * takes 1 off for every level, but never more than half of the hit.
  */
 #include <furi.h>
 #include <gui/gui.h>
@@ -41,11 +46,85 @@
 #define MAX_SPAWNS 8
 #define MAX_PUFFS 8
 #define MAX_BOOMS 4
+/* the numbers the balance hangs on: each one can be set from outside, for the tuning runs on a PC */
+#ifndef START_HP
+#define START_HP 20 /* the health you start with */
+#endif
+#ifndef DMG_STEP
+#define DMG_STEP 6 /* a ghoul's touch costs 1 more every so many waves (the others follow) */
+#endif
+#ifndef HEART_ODDS
+#define HEART_ODDS 5 /* while a boss is out, one monster in this many leaves a heart behind */
+#endif
+#ifndef HEART_HEAL
+#define HEART_HEAL 5 /* the health a heart gives back */
+#endif
+#ifndef LEECH_KILLS
+#define LEECH_KILLS 3 /* the leech heals 1 for every so many kills */
+#endif
+#ifndef SPAWN_BASE
+#define SPAWN_BASE 54 /* frames between two groups of monsters in wave 0; 1.5 less every wave, 22 at least */
+#endif
+#ifndef ONION_HIT
+#define ONION_HIT 5 /* what an onion ring does at least; 2 more for every level */
+#endif
+#ifndef COUCH_TICK
+#define COUCH_TICK 0 /* sitting, the couch potato's weapons cool down one frame extra on every COUCH_TICK+1 frames: 0 = twice as fast */
+#endif
+#ifndef ONION_BLOCK
+#define ONION_BLOCK 1 /* onion rings stop the monsters' seeds */
+#endif
+#ifndef GARLIC_HIT
+#define GARLIC_HIT 1 /* the garlic's smell does this, plus 1 for every GARLIC_DIV waves, once every GARLIC_TICK frames */
+#endif
+#ifndef GARLIC_DIV
+#define GARLIC_DIV 4
+#endif
+#ifndef GARLIC_TICK
+#define GARLIC_TICK 60
+#endif
+#ifndef COUCH_ARMOR
+#define COUCH_ARMOR 1 /* the armor the couch potato has while it sits */
+#endif
+#ifndef HEALTH_UP
+#define HEALTH_UP 5 /* max health for a level of Health */
+#endif
+#ifndef BOSS_DMG_10
+#define BOSS_DMG_10 4 /* what a touch of the boss costs, wave 10 and wave 20 */
+#endif
+#ifndef BOSS_DMG_20
+#define BOSS_DMG_20 8
+#endif
+#ifndef SPEED_GROW
+#define SPEED_GROW 0.03f /* monsters get this much faster every wave */
+#endif
+#ifndef RARE_BASE
+#define RARE_BASE 2 /* chance in 100 that a shop card is a rare item: this, plus RARE_STEP for every level */
+#endif
+#ifndef RARE_STEP
+#define RARE_STEP 1
+#endif
+#ifndef RARE_MAX
+#define RARE_MAX 15
+#endif
+#ifndef HP_LIN
+#define HP_LIN 0.15f /* how the monsters' health grows with the waves: 1 + HP_LIN * w + HP_QUAD * w * w */
+#endif
+#ifndef HP_QUAD
+#define HP_QUAD 0.07f
+#endif
+#ifndef BOSS_GROUP
+#define BOSS_GROUP 1 /* this many more monsters in every group while the boss is out */
+#endif
 /* the Pumpkin King: his health times the normal 150, and how fast monsters come while he's out (percent of a normal wave's wait) */
 #ifndef BOSS_HP_10
 #define BOSS_HP_10 2.5f
-#define BOSS_HP_20 10.0f
-#define BOSS_SPAWN_PCT 70
+#endif
+#ifndef BOSS_HP_20
+#define BOSS_HP_20 120.0f
+#endif
+#ifndef BOSS_SPAWN_PCT
+#define BOSS_SPAWN_PCT 100
 #endif
 /* the eight potatoes you can play: each one plays by a rule of its own */
 typedef enum { ChSpud, ChHot, ChCouch, ChTank, ChTwins, ChScholar, ChMerchant, ChLeech, CH_COUNT } CharKind;
@@ -53,15 +132,18 @@ static const char* const CH_NAME[CH_COUNT] = {"SPUD", "HOT POTATO", "COUCH POTAT
 /* two lines on what makes it special, and one on what it pays for that */
 static const char* const CH_TEXT[CH_COUNT][3] = {
     {"MASHED? SPROUTS BACK ONCE", "WITH HALF HP AND A BIG BLAST", "NO WEAKNESS"},
-    {"LEAVES A TRAIL OF FIRE", "THAT BURNS MONSTERS. +1 SPEED", "BUT -3 MAX HP"},
-    {"SIT STILL FOR A SECOND AND", "YOUR WEAPONS FIRE 50% FASTER", "BUT WALKING: -2 RATE"},
-    {"THORNS: MONSTERS THAT TOUCH", "YOU GET HURT AND THROWN BACK", "+3 MAX HP BUT -1 SPEED"},
+    {"LEAVES A TRAIL OF FIRE", "THAT BURNS MONSTERS. +1 SPEED", "BUT -5 MAX HP"},
+    {"STAND STILL: YOUR WEAPONS", "FIRE TWICE AS FAST, +1 ARMOR", "BUT -1 SPEED"},
+    {"THORNS: MONSTERS THAT TOUCH", "YOU GET HURT AND THROWN BACK", "+6 MAX HP BUT -1 SPEED"},
     {"A TATER TOT FOLLOWS YOU", "AND SHOOTS PEAS TOO", "BUT -1 DAMAGE"},
     {"SOULS GIVE DOUBLE XP: TWICE", "AS MANY FREE UPGRADES", "BUT THE SHOP COSTS 20% MORE"},
     {"SHOP 15% OFF, 1ST REROLL FREE", "INTEREST ON SOULS YOU KEEP", "BUT SOULS GIVE HALF XP"},
-    {"EVERY 5TH KILL HEALS 1 HP", "BELOW HALF HP: +1 DAMAGE", "BUT WAVES DO NOT REFILL HP"},
+    {"EVERY 3RD KILL HEALS 1 HP", "BELOW HALF HP: +1 DAMAGE", "BUT WAVES DO NOT REFILL HP"},
 };
-#define COUCH_STILL 30 /* frames without walking before the couch potato counts as sitting */
+#define GARLIC_R 26.0f /* how near a monster has to be for the garlic to get at it */
+#ifndef COUCH_STILL
+#define COUCH_STILL 10 /* frames without walking before the couch potato counts as sitting */
+#endif
 #define MAX_EMBERS 12
 #define BEST_PATH APP_DATA_PATH("best.bin")
 
@@ -112,7 +194,14 @@ static const char* const ICONS[][9] = {
     {"....X....", "...XXX...", "X.XXXXX.X", ".XXXXXXX.", "..XXXXX..", ".XXXXXXX.", "X.XXXXX.X", "...XXX...", "....X...."}, /* spudnik */
     {"..XXXXX..", "XXXXXXXXX", "X.......X", "X.X.X.X.X", "X.X.X.X.X", "X.X.X.X.X", "X.......X", ".XXXXXXX.", "........."}, /* compost */
     {"....X....", "...XXX...", "..XXXXX..", ".XXXXXXX.", "XXXXXXXXX", "X.......X", ".XXXXXXX.", ".........", "........."}, /* pot lid */
+    {".X.......", "XXX.XXX..", ".X.XXXXX.", "..XXXXXXX", "..XX.XXXX", "..XXXXXXX", "...XXXXX.", "....XXX..", "........."}, /* golden spud */
+    {"..X.X.X..", "...X.X...", "....X....", ".XXXXXXX.", "XXXXXXXXX", "X.......X", "X.......X", "X.......X", ".XXXXXXX."}, /* pressure cooker */
+    {"....X....", "....X....", "...XXX...", "..X.X.X..", ".X..X..X.", "X...X...X", "X...X...X", ".X..X..X.", "..XXXXX.."}, /* garlic */
+    {".XX...XX.", "XXXX.XXXX", ".XXXXXXX.", "...XXX...", ".XXXXXXX.", "XXXX.XXXX", ".XX.X.XX.", "....X....", "...X....."}, /* clover */
+    {"..XX.....", ".XXXX.XX.", "..XXXXXXX", "....X.XX.", "....X....", "....X....", "..XXXXX..", ".XXXXXXX.", "..XXXXX.."}, /* sprout */
+    {"...XXX...", "..X.X.X..", "..XXXXX..", "..X...X..", "..X.X.X..", "..X.XXX..", "..X...X..", "..X...X..", "..XXXXX.."}, /* salt shaker */
 };
+static const char* const SPR_STAR[] = {"..X..", "XXXXX", ".XXX.", "XX.XX", "X...X"};
 
 /* the eight characters' faces, 9 by 9 */
 static const char* const CH_ICON[CH_COUNT][9] = {
@@ -194,21 +283,30 @@ typedef struct {
 typedef enum { EnGhoul, EnBat, EnEye, EnBrute, EnBoss } EnemyKind;
 /* then five weapons (level 0 means you don't have it yet) and six items you can buy once */
 typedef enum { UpDamage, UpRate, UpRange, UpMulti, UpPierce, UpSpeed, UpHealth, UpRegen, UpArmor, UpMagnet, UpHarvest, WpPea, WpCarrot, WpOnion, WpCorn, WpBeet,
-               ItMasher, ItFryer, ItPeeler, ItSpudnik, ItCompost, ItPotLid, UP_COUNT } UpKind;
+               ItMasher, ItFryer, ItPeeler, ItSpudnik, ItCompost, ItPotLid,
+               RaGold, RaCooker, RaGarlic, RaClover, RaSprout, RaSalt, UP_COUNT } UpKind;
 #define FIRST_ITEM ItMasher
+/* rare items: one of each at most, each changes a rule, and the higher your level the more often the shop has one */
+#define FIRST_RARE RaGold
+#define RARES 6
+#define IS_RARE(u) ((u) >= FIRST_RARE)
+#define IS_ITEM(u) ((u) >= FIRST_ITEM && (u) < FIRST_RARE)
 #define FIRST_WEAPON WpPea
 #define WEAPONS 5
 #define IS_WEAPON(u) ((u) >= FIRST_WEAPON && (u) < FIRST_ITEM)
 
 static const char* const UP_NAME[UP_COUNT] = {"DAMAGE", "RATE", "RANGE", "MULTI", "PIERCE", "SPEED", "HEALTH", "REGEN", "ARMOR", "MAGNET", "HARVEST", "PEA GUN", "CARROT", "ONION", "CORN", "BEET",
-                                              "MASHER", "FRYER", "PEELER", "SPUDNIK", "COMPOST", "POT LID"};
-static const char* const UP_DESC[UP_COUNT] = {"+1 DAMAGE PER PEA", "SHOOT FASTER", "SHOOT FARTHER", "ONE MORE PEA PER SHOT",
-                                              "PEAS GO THROUGH ONE MORE", "WALK FASTER", "+3 MAX HP", "HEAL OVER TIME",
-                                              "TAKE LESS DAMAGE", "PULL SOULS FROM FARTHER", "MORE SOULS AFTER EVERY WAVE",
+                                              "MASHER", "FRYER", "PEELER", "SPUDNIK", "COMPOST", "POT LID",
+                                              "GOLD SPUD", "COOKER", "GARLIC", "CLOVER", "SPROUT", "SALT"};
+static const char* const UP_DESC[UP_COUNT] = {"+1 DAMAGE FOR ALL WEAPONS", "SHOOT FASTER", "ALL WEAPONS REACH FARTHER", "ONE MORE PEA PER SHOT",
+                                              "PEAS GO THROUGH ONE MORE", "WALK FASTER", "+5 MAX HP", "HEAL OVER TIME",
+                                              "-1 DAMAGE FROM EVERY HIT", "PULL SOULS FROM FARTHER", "MORE SOULS AFTER EVERY WAVE",
                                               "SHOOTS PEAS AT THE NEAREST", "THROWS CARROTS THAT PIERCE ALL",
-                                              "ONION RINGS CIRCLE AROUND YOU", "POPCORN BURSTS ALL AROUND", "LOBS BEET BOMBS THAT BLAST",
-                                              "", "", "", "", "", ""}; /* an item lists what it changes instead */
-static const uint8_t UP_COST[UP_COUNT] = {6, 6, 4, 12, 9, 5, 5, 7, 8, 4, 8, 9, 10, 9, 9, 12, 9, 9, 9, 8, 8, 8};
+                                              "RINGS CIRCLE YOU AND STOP SEEDS", "POPCORN BURSTS ALL AROUND", "LOBS BEET BOMBS THAT BLAST",
+                                              "", "", "", "", "", "", /* an item lists what it changes instead */
+                                              "RARE: SOULS COUNT 1.5 TIMES", "RARE: A BIG BLAST EVERY 8 SEC", "RARE: MONSTERS NEAR YOU WILT",
+                                              "RARE: 1 IN 4 HITS MISSES YOU", "RARE: MASHED? SPROUT BACK ONCE", "RARE: 1 IN 4 SHOTS HITS 3X"};
+static const uint8_t UP_COST[UP_COUNT] = {7, 6, 4, 12, 9, 4, 5, 7, 8, 4, 8, 9, 10, 9, 9, 12, 9, 9, 9, 8, 8, 8, 14, 14, 10, 12, 12, 14};
 /* what each item changes: an upgrade and how many levels up or down; for Health it's max health
    itself, for Harvest the souls per wave */
 typedef struct {
@@ -217,17 +315,18 @@ typedef struct {
 static const Effect ITEM_FX[6][3] = {
     {{UpDamage, 2}, {UpRate, -1}, {-1, 0}},                 /* masher */
     {{UpRate, 2}, {UpArmor, -1}, {-1, 0}},                  /* fryer */
-    {{UpPierce, 1}, {UpRange, 1}, {UpDamage, -1}},          /* peeler */
-    {{UpSpeed, 2}, {UpHealth, -3}, {-1, 0}},                /* spudnik */
+    {{UpPierce, 2}, {UpRange, 1}, {UpSpeed, -1}},           /* peeler */
+    {{UpSpeed, 2}, {UpRate, 1}, {UpHealth, -5}},            /* spudnik */
     {{UpHarvest, 6}, {UpSpeed, -1}, {-1, 0}},               /* compost */
     {{UpArmor, 2}, {UpSpeed, -1}, {UpRate, -1}},            /* pot lid */
 };
-static const uint8_t UP_MAX[UP_COUNT] = {6, 5, 4, 3, 3, 4, 5, 4, 3, 3, 5, 3, 3, 3, 3, 3, 1, 1, 1, 1, 1, 1};
+static const uint8_t UP_MAX[UP_COUNT] = {6, 5, 4, 3, 3, 4, 5, 4, 3, 3, 5, 3, 3, 3, 3, 3, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1};
 
 typedef struct {
     float x, y, vx, vy;
     int hp, maxhp, cool, hit, orb, w, h; /* orb: time until an onion ring can hurt it again */
     int chcool; /* time until your character's fire or thorns can hurt it again */
+    int gcool;  /* time until the garlic can hurt it again */
     EnemyKind kind;
     bool alive;
 } Enemy;
@@ -281,7 +380,9 @@ typedef struct {
     int pick; /* the weapon chosen before wave 1 */
     int ch, leech; /* the character you play, and kills since the leech last healed */
     int xp_carry;  /* the merchant's half XP: the half soul left over */
-    bool sprouted; /* Spud has used its second life */
+    uint8_t sprouted; /* how many times you sprouted back (Spud once, the Sprout once more) */
+    int cook_t;       /* the pressure cooker's clock */
+    int gold_carry;   /* the golden spud's half soul, kept for the next one */
     int still;     /* frames since you last walked (the couch potato sits down) */
     float tx, ty;  /* the twins' tater tot */
     int tot_cool, ember_t;
@@ -366,10 +467,10 @@ static void say(Game* g, const char* m) {
 static int eff(const Game* g, int k) {
     int v = g->lvl[k] + g->bonus[k];
     if(k == UpDamage && g->ch == ChLeech && g->hp * 2 < g->maxhp) v += 1;
-    if(k == UpRate && g->ch == ChCouch && g->still < COUCH_STILL) v -= 2;
+    if(k == UpArmor && g->ch == ChCouch && g->still >= COUCH_STILL) v += COUCH_ARMOR;
     return v;
 }
-/* the couch potato has sat down: everything fires half again as fast */
+/* the couch potato has sat down: everything fires twice as fast, and the cushions take a point off every hit */
 static bool couch_boost(const Game* g) {
     return g->ch == ChCouch && g->still >= COUCH_STILL;
 }
@@ -380,10 +481,19 @@ static int at_least(int v, int lo) {
 static int xp_need(const Game* g) {
     return 12 + 12 * g->plevel;
 }
-/* souls into the pocket; they count as XP too. Every level: +1 max HP and a free upgrade after the wave */
-static void gain_souls(Game* g, int v) {
+/* souls into your pocket, without the XP */
+static void bank_souls(Game* g, int v) {
+    if(g->lvl[RaGold]) { /* the golden spud: half again as many souls (the XP stays the same) */
+        g->gold_carry += v;
+        v += g->gold_carry / 2;
+        g->gold_carry %= 2;
+    }
     g->souls += v;
     g->harvested += v;
+}
+/* souls you picked up yourself: into your pocket, and XP for them. Every level: +1 max HP and a free upgrade after the wave */
+static void gain_souls(Game* g, int v) {
+    bank_souls(g, v);
     if(g->ch == ChScholar)
         g->xp += 2 * v;
     else if(g->ch == ChMerchant) {
@@ -483,6 +593,7 @@ static void start_wave(Game* g) {
     g->tot_cool = 20;
     g->still = 0;
     g->ember_t = 0;
+    g->cook_t = 0;
     char m[24];
     if(g->boss_wave)
         snprintf(m, sizeof(m), "WAVE %d: BOSS!", g->wave);
@@ -499,7 +610,7 @@ static void game_reset(Game* g) {
     g->harvest = 0;
     memset(g->bonus, 0, sizeof(g->bonus));
     g->last_harvest = 0;
-    g->maxhp = 12;
+    g->maxhp = START_HP;
     g->soul_snd = 0;
     g->gun_cool = 10;
     g->regen_t = 0;
@@ -511,7 +622,8 @@ static void game_reset(Game* g) {
     memset(g->held, 0, sizeof(g->held));
     g->xp = 0;
     g->xp_carry = 0;
-    g->sprouted = false;
+    g->sprouted = 0;
+    g->gold_carry = 0;
     g->leech = 0;
     g->plevel = 0;
     g->lv_ups = 0;
@@ -537,7 +649,7 @@ static void drop_soul(Game* g, float x, float y, int value) {
             g->so[i].value = value;
             return;
         }
-    gain_souls(g, value); /* no room on the floor: straight into the pocket */
+    if(value > 0) gain_souls(g, value); /* no room on the floor: straight into the pocket */
 }
 
 static void enemy_init(Game* g, Enemy* e, EnemyKind k, float x, float y) {
@@ -548,7 +660,7 @@ static void enemy_init(Game* g, Enemy* e, EnemyKind k, float x, float y) {
     e->x = x;
     e->y = y;
     /* monsters get tougher every wave, and faster toward the end */
-    float w1 = (float)(g->wave - 1), scale = 1.0f + 0.1f * w1 + 0.019f * w1 * w1;
+    float w1 = (float)(g->wave - 1), scale = 1.0f + HP_LIN * w1 + HP_QUAD * w1 * w1;
     if(k == EnBoss) scale = (g->wave >= LAST_WAVE) ? BOSS_HP_20 : BOSS_HP_10;
     e->maxhp = e->hp = (int)(base_hp[k] * scale + 0.5f);
     e->cool = 60 + rndi(60);
@@ -636,9 +748,35 @@ static void fire_seed(Game* g, float x, float y, float dx, float dy, float speed
         }
 }
 
+/* what a touch costs you: every kind hits in its own way, and harder as the waves go on */
+static int touch_damage(const Game* g, EnemyKind k) {
+    switch(k) {
+    case EnGhoul:
+        return 2 + g->wave / DMG_STEP;
+    case EnBat:
+    case EnEye:
+        return 1 + g->wave / (DMG_STEP + 2);
+    case EnBrute:
+        return 4 + g->wave / (DMG_STEP - 1);
+    default:
+        return g->wave >= LAST_WAVE ? BOSS_DMG_20 : BOSS_DMG_10;
+    }
+}
+static int seed_damage(const Game* g) {
+    return 2 + g->wave / (DMG_STEP + 1);
+}
+
 static void hurt(Game* g, int dmg, NotificationApp* n) {
     if(g->inv > 0) return;
-    dmg -= eff(g, UpArmor);
+    if(g->lvl[RaClover] && rndi(4) == 0) { /* the clover: one hit in four misses */
+        g->inv = 30;
+        say(g, "LUCKY!");
+        return;
+    }
+    /* armor takes 1 off every hit for each level, but never more than half of the hit */
+    int a = eff(g, UpArmor), least = (dmg + 1) / 2;
+    dmg -= a;
+    if(a > 0 && dmg < least) dmg = least;
     if(dmg < 1) dmg = 1;
     g->hp -= dmg;
     g->inv = 40;
@@ -660,6 +798,11 @@ static bool on_other_card(const Game* g, int i, int k) {
     return false;
 }
 
+static int rare_chance(const Game* g) {
+    int c = RARE_BASE + RARE_STEP * g->plevel;
+    return c > RARE_MAX ? RARE_MAX : c;
+}
+
 static void roll_offers(Game* g) {
     for(int i = 0; i < 3; i++) {
         if(g->held[i]) {
@@ -671,6 +814,8 @@ static void roll_offers(Game* g) {
             /* mostly upgrades, now and then a weapon, less often an item */
             int r = rndi(100);
             k = r < 18 ? FIRST_ITEM + rndi(6) : r < 38 ? FIRST_WEAPON + rndi(WEAPONS) : rndi(FIRST_WEAPON);
+            /* a rare item instead: the higher your level, the more often */
+            if(rndi(100) < rare_chance(g)) k = FIRST_RARE + rndi(RARES);
             if(useless(g, k)) continue;
             if(!on_other_card(g, i, k) && g->lvl[k] < UP_MAX[k]) break;
         }
@@ -707,9 +852,15 @@ static void open_level(Game* g) {
 }
 
 static void end_wave(Game* g, NotificationApp* n) {
-    /* the souls still on the floor are harvested too */
+    /* the souls still on the floor are harvested too, but only the ones you picked up yourself gave XP
+       (after a boss they all do: there was no time to pick them up) */
+    int left = 0;
     for(int i = 0; i < MAX_SOULS; i++)
-        if(g->so[i].alive) gain_souls(g, g->so[i].value);
+        if(g->so[i].alive && g->so[i].value > 0) left += g->so[i].value;
+    if(g->boss_wave)
+        gain_souls(g, left);
+    else
+        bank_souls(g, left);
     clear_field(g);
     /* Harvest: souls for every wave you survive, and the harvest grows a little each time */
     g->last_harvest = g->harvest;
@@ -758,7 +909,7 @@ static void kill_enemy(Game* g, Enemy* e) {
     static const int worth[] = {1, 1, 2, 3, 30};
     e->alive = false;
     g->kills++;
-    if(g->ch == ChLeech && ++g->leech >= 5) {
+    if(g->ch == ChLeech && ++g->leech >= LEECH_KILLS) {
         g->leech = 0;
         if(g->hp < g->maxhp) g->hp++;
     }
@@ -767,6 +918,8 @@ static void kill_enemy(Game* g, Enemy* e) {
         for(int i = 0; i < 10; i++) drop_soul(g, e->x + rndf(0, 14), e->y + rndf(0, 12), 3);
     } else {
         drop_soul(g, e->x + e->w / 2 - 1, e->y + e->h / 2 - 1, worth[e->kind]);
+        /* a boss fight is long: now and then one of his monsters leaves a heart (a soul worth -1) */
+        if(g->boss_wave && g->boss_out && rndi(HEART_ODDS) == 0) drop_soul(g, e->x + e->w / 2 - 2 + rndf(-4, 4), e->y + e->h / 2 - 2 + rndf(-4, 4), -1);
     }
 }
 
@@ -782,7 +935,7 @@ static Shot* new_shot(Game* g, int kind, float x, float y, float vx, float vy, f
             s->vx = vx;
             s->vy = vy;
             s->life = life;
-            s->dmg = dmg;
+            s->dmg = (g->lvl[RaSalt] && rndi(4) == 0) ? dmg * 3 : dmg;
             s->pierce = pierce;
             s->last = -1;
             return s;
@@ -821,7 +974,7 @@ static void weapons(Game* g) {
     int bonus = eff(g, UpDamage);
     for(int w = 0; w < 4; w++) {
         if(g->wcool[w] > 0) g->wcool[w]--;
-        if(couch_boost(g) && (g->tick & 1) && g->wcool[w] > 0) g->wcool[w]--;
+        if(couch_boost(g) && (g->tick & COUCH_TICK) == COUCH_TICK && g->wcool[w] > 0) g->wcool[w]--;
     }
     /* carrots: slow, and they go through every monster on the way */
     if(g->lvl[WpCarrot] > 0 && g->wcool[0] == 0) {
@@ -834,11 +987,11 @@ static void weapons(Game* g) {
         }
     }
     /* popcorn: kernels in all directions, not far */
-    if(g->lvl[WpCorn] > 0 && g->wcool[2] == 0 && nearest(g, cx, cy, 34)) {
-        int n = 4 + 4 * g->lvl[WpCorn], step = 16 / n;
-        if(step < 1) step = 1;
-        for(int k = 0; k < 16; k += step)
-            new_shot(g, ShCorn, cx - 1, cy - 1, RAY[k][0] * 0.022f, RAY[k][1] * 0.022f, 14, at_least(2 + bonus, 1), at_least(eff(g, UpPierce), 0));
+    int reach = at_least(eff(g, UpRange), 0);
+    if(g->lvl[WpCorn] > 0 && g->wcool[2] == 0 && nearest(g, cx, cy, 34 + 5 * reach)) {
+        for(int k = 0; k < 16; k++)
+            new_shot(g, ShCorn, cx - 1, cy - 1, RAY[k][0] * 0.022f, RAY[k][1] * 0.022f, 14 + 2 * reach, at_least(2 + 2 * g->lvl[WpCorn] + bonus, 1),
+                     at_least(eff(g, UpPierce), 0));
         g->wcool[2] = weapon_delay(g, 56, 8, WpCorn);
     }
     /* beet bombs: lobbed onto a monster, then a blast that hurts all around */
@@ -851,22 +1004,25 @@ static void weapons(Game* g) {
                 s->tx = tx;
                 s->ty = ty;
             }
-            g->wcool[3] = weapon_delay(g, 84, 14, WpBeet);
+            g->wcool[3] = weapon_delay(g, 76, 14, WpBeet);
         }
     }
 }
 
 /* where onion ring k is now */
+static int onion_rings(const Game* g) {
+    return g->lvl[WpOnion] > 0 ? g->lvl[WpOnion] + 1 : 0; /* two rings to start with, one more for every level */
+}
 static void onion_pos(const Game* g, int k, int* x, int* y) {
-    int n = g->lvl[WpOnion];
-    float a = g->tick * 0.12f + k * 6.2832f / n;
-    *x = (int)(g->px + 3 + cosf(a) * 12.0f);
-    *y = (int)(g->py + 3 + sinf(a) * 10.0f);
+    int n = onion_rings(g);
+    float a = g->tick * 0.12f + k * 6.2832f / n, r = 12.0f + 2.0f * at_least(eff(g, UpRange), 0);
+    *x = (int)(g->px + 3 + cosf(a) * r);
+    *y = (int)(g->py + 3 + sinf(a) * r * 0.83f);
 }
 
 /* onion rings hurt every monster they touch, each monster once every half second */
 static void onions(Game* g) {
-    int n = g->lvl[WpOnion];
+    int n = onion_rings(g);
     for(int i = 0; i < MAX_ENEMIES; i++)
         if(g->en[i].orb > 0) g->en[i].orb--;
     for(int k = 0; k < n; k++) {
@@ -876,7 +1032,7 @@ static void onions(Game* g) {
             Enemy* e = &g->en[i];
             if(!e->alive || e->orb > 0) continue;
             if(ox + 3 > e->x && ox - 2 < e->x + e->w && oy + 3 > e->y && oy - 2 < e->y + e->h) {
-                e->hp -= at_least(2 + n + eff(g, UpDamage), 1);
+                e->hp -= at_least(ONION_HIT + 2 * g->lvl[WpOnion] + eff(g, UpDamage), 1);
                 e->hit = 3;
                 e->orb = couch_boost(g) ? 10 : 15;
                 if(e->hp <= 0) kill_enemy(g, e);
@@ -911,7 +1067,7 @@ static void shoot(Game* g) {
     if(g->lvl[WpPea] == 0) return; /* you started with another weapon and haven't bought the pea gun */
     if(g->gun_cool > 0) {
         g->gun_cool--;
-        if(couch_boost(g) && (g->tick & 1) && g->gun_cool > 0) g->gun_cool--;
+        if(couch_boost(g) && (g->tick & COUCH_TICK) == COUCH_TICK && g->gun_cool > 0) g->gun_cool--;
         return;
     }
     float cx = g->px + 3, cy = g->py + 3, r = gun_range(g), best = r * r;
@@ -993,25 +1149,41 @@ static void move_enemy(Game* g, Enemy* e, NotificationApp* n) {
     float dx = g->px + 3 - cx, dy = g->py + 3 - cy, d = sqrtf(dx * dx + dy * dy);
     if(d < 0.01f) d = 0.01f;
     float ux = dx / d, uy = dy / d;
+    float sp = 1.0f + SPEED_GROW * (g->wave - 1);
+    if(g->lvl[RaGarlic] && d < GARLIC_R) {
+        /* the garlic's smell: monsters near you wilt, and drag their feet a little */
+        sp *= e->kind == EnBoss ? 0.85f : 0.7f;
+        if(e->gcool > 0)
+            e->gcool--;
+        else {
+            e->hp -= GARLIC_HIT + g->wave / GARLIC_DIV + at_least(eff(g, UpDamage), 0) / 2;
+            e->hit = 3;
+            e->gcool = GARLIC_TICK;
+            if(e->hp <= 0) {
+                kill_enemy(g, e);
+                return;
+            }
+        }
+    }
     switch(e->kind) {
     case EnGhoul:
-        e->x += ux * 0.36f;
-        e->y += uy * 0.36f;
+        e->x += ux * 0.36f * sp;
+        e->y += uy * 0.36f * sp;
         break;
     case EnBat: {
         float wob = sinf((g->tick + (int)(e->x * 7)) * 0.2f);
-        e->x += ux * 0.58f - uy * wob * 0.5f;
-        e->y += uy * 0.58f + ux * wob * 0.5f;
+        e->x += ux * 0.58f * sp - uy * wob * 0.5f;
+        e->y += uy * 0.58f * sp + ux * wob * 0.5f;
         break;
     }
     case EnEye:
         /* keeps its distance and spits seeds */
         if(d > 38) {
-            e->x += ux * 0.3f;
-            e->y += uy * 0.3f;
+            e->x += ux * 0.3f * sp;
+            e->y += uy * 0.3f * sp;
         } else if(d < 28) {
-            e->x -= ux * 0.25f;
-            e->y -= uy * 0.25f;
+            e->x -= ux * 0.25f * sp;
+            e->y -= uy * 0.25f * sp;
         }
         if(--e->cool <= 0) {
             fire_seed(g, cx - 1, cy - 1, dx, dy, 0.9f);
@@ -1019,12 +1191,12 @@ static void move_enemy(Game* g, Enemy* e, NotificationApp* n) {
         }
         break;
     case EnBrute:
-        e->x += ux * 0.26f;
-        e->y += uy * 0.26f;
+        e->x += ux * 0.26f * sp;
+        e->y += uy * 0.26f * sp;
         break;
     case EnBoss:
-        e->x += ux * 0.22f;
-        e->y += uy * 0.22f;
+        e->x += ux * 0.22f * sp;
+        e->y += uy * 0.22f * sp;
         if(--e->cool <= 0) {
             /* a ring of seeds, and now and then a few ghouls */
             int ring = g->wave >= LAST_WAVE ? 10 : 6;
@@ -1046,8 +1218,7 @@ static void move_enemy(Game* g, Enemy* e, NotificationApp* n) {
     if(e->chcool > 0) e->chcool--;
     /* touching the potato hurts */
     if(g->px + 1 < e->x + e->w && g->px + 6 > e->x && g->py + 1 < e->y + e->h && g->py + 6 > e->y) {
-        int dmg = (e->kind == EnBoss || e->kind == EnBrute) ? 2 : 1 + (g->wave >= 13 ? 1 : 0);
-        hurt(g, dmg, n);
+        hurt(g, touch_damage(g, e->kind), n);
         if(g->ch == ChTank && e->chcool == 0) {
             /* the tank's thorns: the monster is hurt too, and thrown back unless it's the boss */
             e->hp -= 2 + g->wave / 4 + at_least(eff(g, UpArmor), 0);
@@ -1113,7 +1284,12 @@ static void game_update(Game* g, NotificationApp* n) {
     else if(g->still < 1000)
         g->still++;
     if(g->inv > 0) g->inv--;
-    if(eff(g, UpRegen) > 0 && g->hp < g->maxhp && ++g->regen_t >= at_least(12 - 2 * eff(g, UpRegen), 2) * FPS) {
+    if(g->lvl[RaCooker] && ++g->cook_t >= 8 * FPS) { /* the pressure cooker blows off steam */
+        g->cook_t = 0;
+        g->shake = 4;
+        blast(g, (int)g->px + 3, (int)g->py + 3, 26, 6 + 2 * g->wave + 2 * at_least(eff(g, UpDamage), 0));
+    }
+    if(eff(g, UpRegen) > 0 && g->hp < g->maxhp && ++g->regen_t >= at_least(9 - 2 * eff(g, UpRegen), 2) * FPS) {
         g->regen_t = 0;
         g->hp++;
     }
@@ -1138,11 +1314,11 @@ static void game_update(Game* g, NotificationApp* n) {
     if(g->boss_wave && g->wave_t > 0) g->wave_t--;
     /* monsters keep coming; in a boss wave, once the boss is out, even more of them */
     if((!g->boss_wave || g->boss_out) && --g->spawn_t <= 0) {
-        int every = 54 - g->wave * 3 / 2;
+        int every = SPAWN_BASE - g->wave * 3 / 2;
         if(every < 22) every = 22;
         if(g->boss_wave) every = every * BOSS_SPAWN_PCT / 100;
         g->spawn_t = every;
-        int group = 1 + g->wave / 6 + (g->boss_wave ? 1 : 0);
+        int group = 1 + g->wave / 6 + (g->boss_wave ? BOSS_GROUP : 0);
         for(int k = 0; k < group; k++) add_spawn(g, pick_kind(g));
     }
     for(int i = 0; i < MAX_SPAWNS; i++) {
@@ -1221,9 +1397,19 @@ static void game_update(Game* g, NotificationApp* n) {
             s->alive = false;
             continue;
         }
+        if(ONION_BLOCK) /* an onion ring in the way stops it */
+            for(int k = 0; k < onion_rings(g) && s->alive; k++) {
+                int ox, oy;
+                onion_pos(g, k, &ox, &oy);
+                if(s->x + 2 > ox - 2 && s->x < ox + 3 && s->y + 2 > oy - 2 && s->y < oy + 3) {
+                    s->alive = false;
+                    puff(g, (int)s->x + 1, (int)s->y + 1);
+                }
+            }
+        if(!s->alive) continue;
         if(s->x + 2 > g->px + 1 && s->x < g->px + 6 && s->y + 2 > g->py + 1 && s->y < g->py + 6) {
             s->alive = false;
-            hurt(g, 1, n);
+            hurt(g, seed_damage(g), n);
         }
     }
 
@@ -1235,7 +1421,12 @@ static void game_update(Game* g, NotificationApp* n) {
         float dx = g->px + 2 - s->x, dy = g->py + 2 - s->y, d = sqrtf(dx * dx + dy * dy);
         if(d < 4) {
             s->alive = false;
-            gain_souls(g, s->value);
+            if(s->value > 0)
+                gain_souls(g, s->value);
+            else { /* a heart */
+                g->hp += HEART_HEAL;
+                if(g->hp > g->maxhp) g->hp = g->maxhp;
+            }
             if(g->soul_snd == 0) {
                 notification_message(n, &seq_soul);
                 g->soul_snd = 6;
@@ -1246,9 +1437,9 @@ static void game_update(Game* g, NotificationApp* n) {
         }
     }
 
-    if(g->hp <= 0 && g->ch == ChSpud && !g->sprouted) {
-        /* Spud sprouts back once, with a blast that clears the monsters around it */
-        g->sprouted = true;
+    if(g->hp <= 0 && g->sprouted < (g->ch == ChSpud ? 1 : 0) + g->lvl[RaSprout]) {
+        /* Spud sprouts back once (and anyone with the Sprout once more), with a blast that clears the monsters around */
+        g->sprouted++;
         g->hp = at_least(g->maxhp / 2, 1);
         g->inv = 60;
         g->shake = 10;
@@ -1274,10 +1465,13 @@ static void apply_char(Game* g) {
     switch(g->ch) {
     case ChHot:
         g->bonus[UpSpeed] += 1;
-        g->maxhp -= 3;
+        g->maxhp -= 5;
         break;
     case ChTank:
-        g->maxhp += 3;
+        g->maxhp += 6;
+        g->bonus[UpSpeed] -= 1;
+        break;
+    case ChCouch:
         g->bonus[UpSpeed] -= 1;
         break;
     case ChTwins:
@@ -1292,9 +1486,9 @@ static void apply_char(Game* g) {
 /* what buying or getting an upgrade, weapon or item does */
 static void apply_up(Game* g, int u) {
     g->lvl[u]++;
-    if(u == UpHealth) g->maxhp += 3;
+    if(u == UpHealth) g->maxhp += HEALTH_UP;
     if(u == UpHarvest) g->harvest += 4;
-    if(u >= FIRST_ITEM)
+    if(IS_ITEM(u))
         for(int f = 0; f < 3; f++) {
             const Effect* fx = &ITEM_FX[u - FIRST_ITEM][f];
             if(fx->stat < 0) break;
@@ -1502,7 +1696,12 @@ static void draw_arena(Canvas* c, Game* g) {
         if(g->sp[i].alive && ((g->sp[i].t >> 2) & 1)) spr(c, SPR_MARK, 5, g->sp[i].x + ox, g->sp[i].y, false, false);
     /* souls */
     for(int i = 0; i < MAX_SOULS; i++)
-        if(g->so[i].alive && ((g->tick + i) % 16 < 13)) spr(c, SPR_SOUL, 4, (int)g->so[i].x + ox, (int)g->so[i].y, false, false);
+        if(g->so[i].alive && ((g->tick + i) % 16 < 13)) {
+            if(g->so[i].value > 0)
+                spr(c, SPR_SOUL, 4, (int)g->so[i].x + ox, (int)g->so[i].y, false, false);
+            else
+                spr(c, SPR_HEART, 5, (int)g->so[i].x + ox - 1, (int)g->so[i].y - 1, false, false);
+        }
     /* monsters */
     for(int i = 0; i < MAX_ENEMIES; i++) {
         Enemy* e = &g->en[i];
@@ -1552,11 +1751,18 @@ static void draw_arena(Canvas* c, Game* g) {
         }
     }
     /* onion rings */
-    for(int k = 0; k < g->lvl[WpOnion]; k++) {
+    for(int k = 0; k < onion_rings(g); k++) {
         int x, y;
         onion_pos(g, k, &x, &y);
         spr(c, SPR_RING, 5, x - 2 + ox, y - 2, false, false);
     }
+    /* the garlic's smell: a few dots that drift round you, as far as it reaches */
+    if(g->lvl[RaGarlic])
+        for(int k = 0; k < 8; k++) {
+            float a = k * 0.7854f + g->tick * 0.03f;
+            int gy = (int)(g->py + 3 + sinf(a) * GARLIC_R);
+            if(gy > TOP) canvas_draw_dot(c, (int)(g->px + 3 + cosf(a) * GARLIC_R) + ox, gy); /* not through the status line */
+        }
     /* blasts of beet bombs */
     for(int i = 0; i < MAX_BOOMS; i++) {
         Boom* b = &g->bm[i];
@@ -1729,7 +1935,7 @@ static void box_panel(Canvas* c, int x, int y, int w, int h) {
 
 /* what a card does, as one line: an upgrade's own text, or an item's list of changes */
 static void card_text(int u, char* b, size_t size) {
-    if(u < FIRST_ITEM) {
+    if(u < FIRST_ITEM || IS_RARE(u)) {
         snprintf(b, size, "%s", UP_DESC[u]);
         return;
     }
@@ -1768,12 +1974,13 @@ static void draw_shop(Canvas* c, Game* g) {
         }
         spr(c, ICONS[u], 9, x + 16, y + 3, false, false);
         if(g->held[i]) spr(c, SPR_LOCK, 6, x + 3, y + 3, false, false);
+        if(IS_RARE(u) && (g->sold[i] || ((g->tick >> 3) & 1))) spr(c, SPR_STAR, 5, x + 32, y + 3, false, false);
         text(c, UP_NAME[u], x + (40 - text_w(UP_NAME[u], 1)) / 2, y + 14, 1);
         if(g->sold[i]) {
             text(c, g->lvl[u] >= UP_MAX[u] && !on ? "MAX" : "SOLD", x + (40 - text_w(g->lvl[u] >= UP_MAX[u] && !on ? "MAX" : "SOLD", 1)) / 2, y + 22, 1);
         } else {
             if(u >= FIRST_ITEM)
-                snprintf(b, sizeof(b), "ITEM");
+                snprintf(b, sizeof(b), IS_RARE(u) ? "RARE" : "ITEM");
             else if(IS_WEAPON(u) && g->lvl[u] == 0)
                 snprintf(b, sizeof(b), "NEW");
             else
@@ -1839,9 +2046,10 @@ static void draw_stats(Canvas* c, Game* g) {
         else
             snprintf(b, sizeof(b), "%s %d", UP_NAME[u], g->lvl[u]);
         text(c, b, (n % 3) * 43, 17 + (n / 3) * 6, 1);
-        n++;
+        if(++n >= 24) break; /* the screen is full */
     }
-    text_c(c, "OK = GO ON   HOLD BACK = QUIT", 59, 1);
+    /* with more than seven rows the list takes the hint's line too */
+    if(n <= 21) text_c(c, "OK = GO ON   HOLD BACK = QUIT", 59, 1);
 }
 
 static void draw_cb(Canvas* c, void* ctx) {

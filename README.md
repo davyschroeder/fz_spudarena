@@ -12,39 +12,40 @@
 - Walk with the D-pad. Your weapons aim at the nearest monster and fire by themselves, so all you do is move and stay alive.
 - OK pauses the game and shows how you're doing: health, your level, kills, and every weapon and upgrade you have with its level.
 - A blinking cross shows where a monster is about to come up. Standing on it? Then the monster comes up a little farther away, never on top of you. Ghouls walk straight at you, bats flutter, from wave 5 eyes keep their distance and spit seeds, and from wave 9 brutes push through everything.
-- Every monster drops a soul. Walk close and it flies to you; at the end of a wave the souls still lying around are yours too.
+- Every monster drops a soul. Walk close and it flies to you. At the end of a wave the souls still lying around are yours too, but only the ones you picked up yourself count as XP. So picking them up (and Magnet) gets you levels faster.
+- A touch doesn't always cost the same: a ghoul takes 2 health, a bat or an eye 1, a seed 2, a brute 4 and the Pumpkin King 4 (wave 10) or 8 (wave 20). All but the King hit 1 harder every few waves. You start with 20 health, and every wave starts with full health.
 - Every soul is also XP: the dotted line under the status bar fills up solid. A full line is a level: +1 max health right away, and after the wave you choose one of three upgrades for free, before the shop opens. The next level takes a little more XP each time.
 - A wave lasts as long as the clock at the top, and it beeps for the last three seconds. After it the shop opens: three cards on top, and the buttons Reroll (new cards for a few souls) and Next wave below. Choose with the D-pad and press OK to buy or to confirm, so a wave never starts by accident. For the first moment the shop ignores the keys, in case you're still holding one from the wave. You start every wave with full health.
 - Too few souls for a card? The line under the cards switches between what the card does and TOO FEW SOULS. Press OK on it to hold it: a little lock shows, and the card stays through rerolls and in the next shop until you buy it or press OK again to let it go.
-- Waves 10 and 20 are boss waves: the Pumpkin King shoots rings of seeds and calls in ghouls, and while he's out even more monsters keep coming than in a normal wave. He's tough: 375 health in wave 10 and 1,500 in wave 20. The wave ends when he falls. Beat wave 20 and you've survived the harvest.
+- Waves 10 and 20 are boss waves: the Pumpkin King shoots rings of seeds and calls in ghouls, and while he's out even more monsters keep coming than in a normal wave. He's tough: 375 health in wave 10 and 18,000 in wave 20, a fight of a minute or more. While he's out, about one in five of his monsters leaves a heart behind: pick it up for 5 health. The wave ends when he falls. Beat wave 20 and you've survived the harvest.
 
 Each of the eight potatoes plays by a rule of its own:
 
 | Potato | What makes it special | What it pays for that |
 |---|---|---|
 | Spud | mashed? It sprouts back once, with half its health and a blast that hits everything around it | nothing |
-| Hot Potato | leaves a trail of fire while it walks; monsters that step in it burn. +1 Speed | −3 max health |
-| Couch Potato | sit still for a second (a couch appears) and all your weapons fire 50% faster | −2 Rate while walking |
-| Tank | thorns: a monster that touches you is hurt too and thrown back (Armor makes them sharper). +3 max health | −1 Speed |
+| Hot Potato | leaves a trail of fire while it walks; monsters that step in it burn. +1 Speed | −5 max health |
+| Couch Potato | stand still for a moment (a couch appears) and all your weapons fire twice as fast, with +1 Armor | −1 Speed |
+| Tank | thorns: a monster that touches you is hurt too and thrown back (Armor makes them sharper). +6 max health | −1 Speed |
 | Twins | a tater tot follows you and shoots peas of its own | −1 Damage |
 | Scholar | souls give double XP, so twice as many free upgrades | the shop costs 20% more |
 | Merchant | the shop is 15% cheaper, the first reroll in every shop is free, and after every wave you get interest: 1 soul per 10 you kept, 5 at most | souls give half XP |
-| Leech | every 5th kill heals 1 health, and below half health you do +1 damage | waves don't refill your health |
+| Leech | every 3rd kill heals 1 health, and below half health you do +1 damage | waves don't refill your health |
 
 <img src="screenshots/hot.png" alt="The Hot Potato with a trail of small flames behind it" width="384"> <img src="screenshots/twins.png" alt="The Twins: the potato with its tater tot next to it" width="384">
 
 
 | Upgrade | What it does |
 |---|---|
-| Damage | +1 damage per pea |
+| Damage | +1 damage for every weapon |
 | Rate | shoot faster |
-| Range | shoot farther |
+| Range | every weapon reaches farther: peas, carrots and beets fly farther, popcorn bursts wider and the onion rings circle wider |
 | Multi | one more pea per shot, in a fan |
 | Pierce | peas go through one more monster |
 | Speed | walk faster |
-| Health | +3 max health |
-| Regen | heal over time |
-| Armor | take 1 less damage per hit |
+| Health | +5 max health |
+| Regen | heal 1 health every 7 seconds, faster with every level (5, 3, 2 seconds) |
+| Armor | every hit costs 1 health less per level, but never less than half of the hit (rounded up). So it does nothing against a bat's 1, takes a ghoul's 2 down to 1 and a brute's 6 down to 3 at level 3 |
 | Magnet | pull souls from farther away |
 | Harvest | more souls after every wave you survive; the harvest grows a little each wave |
 
@@ -54,8 +55,8 @@ The shop also sells the weapons you don't have yet. They fire by themselves too,
 |---|---|
 | Pea gun | shoots peas at the nearest monster; Multi, Pierce and Range work on it (+1 pea damage per level) |
 | Carrot | throws a slow carrot at the nearest monster that goes through everything on its way |
-| Onion | onion rings circle around you and hurt every monster they touch (one ring per level) |
-| Corn | popcorn bursts in all directions when monsters come close (more kernels per level) |
+| Onion | onion rings circle around you, hurt every monster they touch and stop the monsters' seeds (two rings to start with, one more per level) |
+| Corn | popcorn bursts in all sixteen directions when monsters come close (harder and faster per level) |
 | Beet | lobs a beet bomb onto a monster, and the blast hurts everything around it |
 
 The shop now and then also has an item. You can buy each item once, and each one changes more than one thing: something gets better, something gets worse. The shop card says ITEM and the line under the cards shows what it does.
@@ -64,10 +65,23 @@ The shop now and then also has an item. You can buy each item once, and each one
 |---|---|
 | Masher | +2 Damage, −1 Rate |
 | Fryer | +2 Rate, −1 Armor |
-| Peeler | +1 Pierce, +1 Range, −1 Damage |
-| Spudnik | +2 Speed, −3 max health |
+| Peeler | +2 Pierce, +1 Range, −1 Speed |
+| Spudnik | +2 Speed, +1 Rate, −5 max health |
 | Compost | +6 Harvest, −1 Speed |
 | Pot lid | +2 Armor, −1 Speed, −1 Rate |
+
+Now and then a card says RARE and has a blinking star. A rare item changes a rule of the game, you can have each one once, and the chance grows with your level: 2 in 100 per card at level 0, one more for every level, 15 at most.
+
+| Rare item | What it does |
+|---|---|
+| Gold Spud | souls count 1.5 times (the XP stays the same) |
+| Cooker | a big blast around you every 8 seconds |
+| Garlic | monsters within reach of the smell (the dots that drift round you) wilt: they take damage every 2 seconds and walk slower |
+| Clover | 1 in 4 hits misses you |
+| Sprout | mashed? You sprout back once, with half your health and a blast (Spud gets a second time) |
+| Salt | 1 in 4 shots hits three times as hard |
+
+<img src="screenshots/rare.png" alt="The shop with two rare cards, Gold Spud and Garlic, each with a star, and Armor as the third card" width="384"> <img src="screenshots/garlic.png" alt="The potato with two onion rings and the dots of the garlic's smell around it, a soul and a heart on the floor" width="384">
 
 | | Flipper | Browser |
 |---|---|---|
@@ -112,6 +126,7 @@ After that the game is also listed under Apps → Games. Your best run is kept o
 Every push to `main` is built with ufbt on GitHub for the official firmware, so the code compiles. It has not been played on a real Flipper yet: if something is off, please open an issue. What has been tested besides the build:
 
 - The C version was run on a PC against a small stand-in for the Flipper API, with strict warnings and with address and undefined-behaviour checks on, by a script player for hundreds of games. Those games were also used to set the numbers: how fast monsters come, how tough they get and what upgrades cost.
+- 1.6 (a new balance, rare items): two new script players were written for this, one that walks away from the monsters and buys whatever it can pay, and one that also buys with taste. They played tens of thousands of games on a PC to measure what every upgrade, weapon, item and potato is worth. Before: 95 of 100 hits cost 1 health (so Armor did nothing), 8 of 10 lost games ended at the first boss and nobody died after it, and the start weapons won between 8 and 61 games in 100. Now a hit costs 1 to 8, the lost games are spread over the whole run (about 1 in 5 at the last boss), and the start weapons win between 33 and 43 in 100 with the player that buys with taste (38 in 100 overall; 21 with the one that buys anything). 1,160 games ran with undefined-behaviour and bounds checks without errors, 360 of them with a rare item from wave 3. 26 screens (all eight potatoes, shop cards for every rare item, the field with garlic, onion rings and a heart, the pause list) are the same dot for dot in the Flipper code and the browser version. And both versions played 12 scripted games of up to six minutes with the same random numbers, half of them with all six rare items: of 11,492 compared moments (health, souls, XP, kills, where you stand, how many monsters and how much health they have left) 11,479 were identical, and the other 13 were one dot apart in one game.
 - 1.3 (weapon choice and levels): the C version ran 300 games against the stand-in with undefined-behaviour and bounds checks, without errors. The script player, which only walks in circles, used to survive all twenty waves in about 1 of 50 games; with levels (about 8 per game) it now does so in about half, mostly with the pea gun, carrots or beet bombs. Onion rings and popcorn are the harder start. The pick screen is the same pixel for pixel in both versions.
 - The C version and the browser version were run side by side with the same script and the same random numbers, twice for 6,000 frames: once with only the pea gun and once with all four extra weapons. 5,877 and 5,813 of the screens were the same pixel for pixel, and the game state (wave, health, souls) stayed the same all the way. Now and then a sprite lands one pixel apart, because the Flipper calculates with 32-bit numbers and the browser with 64-bit ones.
 
