@@ -152,9 +152,9 @@ a.fz-pick:hover{border-color:var(--line-strong);transform:translateY(-2px)}
           <li><canvas width="16" height="16" data-s="potato"></canvas><span>First you pick one of eight potatoes, then your weapon: the pea gun, carrots, onion rings, popcorn or beet bombs. Walk with the D-pad; your weapon aims at the nearest monster and fires by itself. OK or Back pauses the game and shows your weapons, upgrades and level. On a touch screen you slide your thumb over the whole pad to walk; the OK button in the middle does nothing during a wave, so only Back pauses there.</span></li>
           <li><canvas width="16" height="16" data-s="ghoul"></canvas><span>A blinking cross shows where a monster comes up; stand on it and the monster comes up a bit farther away. Ghouls walk at you, bats flutter, eyes spit seeds from a distance and brutes push through everything. They don't all hit as hard: a bat takes 1 health, a ghoul 2 and a brute 4, and all of them more as the waves go on.</span></li>
           <li><canvas width="16" height="16" data-s="soul"></canvas><span>Monsters drop souls. Every soul you pick up is also XP: the line under the status bar fills up. Souls still on the floor when the wave ends are yours too, but they give no XP. Each level gives +1 max HP, and after the wave you choose one of three upgrades for free. Then the shop opens: choose a card with the D-pad and buy it with OK. Too few souls? The card still shows what it does, and OK holds it for the next shop. Reroll and Next wave are buttons at the bottom, so a wave only starts when you pick it.</span></li>
-          <li><canvas width="16" height="16" data-s="boss"></canvas><span>Waves 10 and 20 belong to the Pumpkin King. He takes a lot of hits (the last fight lasts a minute or more), and while he's out the arena keeps filling up with monsters. Now and then one of them leaves a heart that heals you. Beat him twice and you've survived the harvest.</span></li>
+          <li><canvas width="16" height="16" data-s="boss"></canvas><span>Waves 10 and 20 belong to the Pumpkin King. He takes a lot of hits (the last fight lasts a minute or more), and while he's out the arena keeps filling up with monsters. Now and then one of them leaves a heart that heals you. In wave 20 he mutates at half health, where the notch in his health bar is: "MUTATION!", and from then on he walks twice as fast and his touch and his seeds hurt twice as much. Beat him twice and you've survived the harvest.</span></li>
         </ul>
-        <p class="fz-note">Eight potatoes, each with a rule of its own: Spud sprouts back once when it's mashed, Hot Potato leaves a trail of fire, Couch Potato fires twice as fast when it stands still, Tank has thorns that hurt and throw back whatever touches it, Twins bring a tater tot that shoots along, Scholar gets double XP, Merchant shops cheaper and earns interest, and Leech heals by killing but gets no refill between waves. Every one of them pays for its trick: less health, less speed or damage, a dearer shop or hits that hurt more. The card shows the price before you choose.</p>
+        <p class="fz-note">Eight potatoes, each with a rule of its own: Spud sprouts back once when it's mashed, Hot Potato leaves a trail of fire, Couch Potato fires twice as fast when it stands still, Tank has thorns that hurt and throw back whatever touches it, Twins bring a tater tot that shoots along, Scholar gets double XP, Merchant shops cheaper and earns interest, and Leech heals by killing but gets no refill between waves. Every one of them pays for its trick: less health, less speed or damage, a dearer shop or hits that hurt more. The card shows the price before you choose. In the arena each potato looks like its face on the card: a flame on the Hot Potato's head, the Couch Potato in its chair, battlements on the Tank, glasses for the Scholar, a top hat for the Merchant and teeth for the Leech.</p>
         <p class="fz-note">Eleven upgrades: damage, fire rate, range, more peas, piercing peas, speed, health, regeneration, armour (1 less damage from every hit per level, but never less than half of it), a soul magnet and harvest, which gives you souls after every wave. Now and then the shop also has an item that changes more than one thing at once, some for the better and some for the worse. You start every wave with full health.</p>
         <p class="fz-note">The shop also sells the weapons you didn't pick, and they all fire by themselves: the pea gun, carrots that go through everything, onion rings that circle around you and stop seeds, popcorn that bursts in all directions and beet bombs that blast everything around them. Buy one again to level it up.</p>
         <p class="fz-note">Sometimes a card has a star: a rare item. Each one changes a rule, and you can have each of them once. Gold Spud makes souls count 1.5 times, Cooker blasts everything around you every 8 seconds, Garlic wilts the monsters near you, Clover makes 1 in 4 hits miss, Sprout brings you back once when you're mashed, and Salt makes 1 in 4 shots hit three times as hard. They only turn up from level 5 on, and the higher your level, the more often the shop has one.</p>
@@ -201,6 +201,9 @@ const root=document.querySelector('[data-game="spud-arena-flipper"]');
 if(root){
 /* the Pumpkin King: his health times the normal 150, and how fast monsters come while he's out (percent of a normal wave's wait) */
 const BOSS_HP_10=2.5,BOSS_HP_20=120,BOSS_SPAWN_PCT=100;
+/* the Pumpkin King mutates when his health is down to MUT_AT percent: he stands still for MUT_PAUSE frames while he
+   changes, then walks MUT_SPEED times as fast and everything he does hurts MUT_DMG times as much (MUT_AT 0 = never) */
+const MUT_AT=50,MUT_SPEED=2,MUT_DMG=2,MUT_PAUSE=30;
 /* the numbers the balance hangs on (the same ones as in spud_arena.c) */
 const START_HP=20,HEALTH_UP=5,DMG_STEP=6,BOSS_DMG_10=4,BOSS_DMG_20=8,SPEED_GROW=0.03,HP_LIN=0.15,HP_QUAD=0.07,BOSS_GROUP=1,SPAWN_BASE=54,
  HEART_ODDS=5,HEART_HEAL=5,LEECH_KILLS=3,ONION_HIT=5,ONION_BLOCK=true,COUCH_TICK=0,COUCH_ARMOR=1,
@@ -236,6 +239,22 @@ const CH_ICON=[
  [".........","..XXXXX..",".XXXXXXX.","XX.XXX.XX","XXXXXXXXX","XX.X.X.XX","XXX.X.XXX",".XXXXXXX.","..X...X.."],
 ];
 const SPR_TOT=[".XXX.","XoXoX","XXXXX",".XXX.",".X.X."];
+/* the eight potatoes in the arena, 7 wide: two rows above the head (flames, a hat), then the 7 rows of the body.
+   Each looks like its face on the character screen: the hot potato burns, the couch potato sits in its chair, the
+   tank is square with battlements, the twin has the tot's wide eyes, the scholar wears glasses, the merchant a top
+   hat and the leech shows its teeth. The last row is the feet; CH_STEP is the other step. */
+const CH_SPR=[
+ [".......",".......","..XXX..",".XXXXX.","XoXXoXX","XXXXXXX","XXoooXX",".XXXXX.","..X.X.."],
+ ["..X....",".XX.X..","..XXX..",".XXXXX.","XoXXoXX","XXXXXXX","XXoooXX",".XXXXX.","..X.X.."],
+ [".......",".......","..XXX..",".XoXoX.","X.XXX.X","XXXXXXX","XXXXXXX","XXXXXXX","X.....X"],
+ [".......","X..X..X","XXXXXXX","XoXXoXX","XXXXXXX","XXoooXX","XXXXXXX","XXXXXXX","XX...XX"],
+ [".......",".......","..XXX..",".XXXXX.","XoXXXoX","XXXXXXX","XXXoXXX",".XXXXX.","..X.X.."],
+ [".......",".......","..XXX..","XXXXXXX","XooXooX","XooXooX","XXXXXXX",".XoooX.","..X.X.."],
+ ["..XXX..","..XXX..","XXXXXXX",".XXXXX.","XoXXoXX","XXXXXXX","XXoooXX",".XXXXX.","..X.X.."],
+ [".......",".......","..XXX..",".XXXXX.","XoXXoXX","XXXXXXX","XoXoXoX",".XXXXX.","..X.X.."],
+];
+const CH_STEP=[".X...X.",".X...X.",".X...X.",".XX.XX.",".X...X.",".X...X.",".X...X.",".X...X."];
+const HOT_FLICKER=["....X..","..X.XX."];
 const SCREEN_W=128,SCREEN_H=64,TOP=10,FPS=30,LAST_WAVE=20;
 const MAX_ENEMIES=22,MAX_PEAS=40,MAX_SEEDS=16,MAX_SOULS=40,MAX_SPAWNS=8,MAX_PUFFS=8,MAX_BOOMS=4;
 const cv=root.querySelector('canvas.lcd'),cx2=cv.getContext('2d'),img=cx2.createImageData(SCREEN_W,SCREEN_H);
@@ -250,7 +269,6 @@ const clampf=(v,a,b)=>v<a?a:(v>b?b:v);
 
 /* ---------- sprites: X is a dark pixel, o a light pixel, . is left alone ---------- */
 const SPR_POTATO=["..XXX..",".XXXXX.","XoXXoXX","XXXXXXX","XXoooXX",".XXXXX.","..X.X.."];
-const SPR_POTATO2=["..XXX..",".XXXXX.","XoXXoXX","XXXXXXX","XXoooXX",".XXXXX.",".X...X."];
 const SPR_GHOUL=["..XXX..",".X...X.","X.X.X.X","X.....X","X.XXX.X","X.....X","X.X.X.X"];
 const SPR_GHOUL2=["..XXX..",".X...X.","X.X.X.X","X.....X","X.XXX.X","X.....X",".X.X.X."];
 const SPR_BAT=["X.....X","XX...XX","XXXXXXX","..XoX..","..X.X.."];
@@ -259,7 +277,10 @@ const SPR_EYE=[".XXXXX.","X.....X","X.XXX.X","X.XoX.X","X.XXX.X","X.....X",".XXX
 const SPR_EYE2=[".XXXXX.","X.....X","X.....X","X.XXX.X","X.....X","X.....X",".XXXXX."];
 const SPR_BRUTE=[".XXXXXXX.","XX.....XX","X.XX.XX.X","X.XX.XX.X","X.......X","X.X.X.X.X","X..X.X..X","XX.....XX",".XXXXXXX."];
 const SPR_BOSS=["......XX.......",".......X.......","..XXXXXXXXXXX..",".XX...X.X...XX.","XX.XX.....XX.XX","X..XXX...XXX..X","X.............X","X......X......X","X.X.........X.X","X.XX.X.X.X.XX.X","X..XXXXXXXXX..X",".XX.........XX.","..XXXXXXXXXXX.."];
+/* the Pumpkin King after his mutation: thorns, a cracked crown, bigger eyes and two rows of teeth */
+const SPR_BOSS2=["X..X..XX...X..X",".X..X..X..X..X.","..XXXXXXXXXXX..",".XX...X.X...XX.","XXXX.......XXXX","X.XXXX...XXXX.X","X...XX...XX...X","X......X......X","X.X.X.X.X.X.X.X","X.............X","X.X.X.X.X.X.X.X",".XX.........XX.","..XXXXXXXXXXX.."];
 const SPR_SEED=["XXX","X.X","XXX"];
+const SPR_SEED2=["XXX","XXX","XXX"];
 const SPR_RING=[".XXX.","X...X","X...X","X...X",".XXX."];
 const SPR_BEET=[".X..",".XX.","XXXX",".XX."];
 const SPR_SOUL=[".X.","XX.","XXX",".X."];
@@ -403,7 +424,7 @@ function best_save(){try{localStorage.setItem('spudArenaFlipperBest',JSON.string
 function clear_field(){
  g.en=mk(MAX_ENEMIES,()=>({x:0,y:0,vx:0,vy:0,hp:0,maxhp:0,cool:0,hit:0,orb:0,chcool:0,gcool:0,w:0,h:0,kind:0,alive:false}));
  g.peas=mk(MAX_PEAS,()=>({x:0,y:0,vx:0,vy:0,life:0,pierce:0,last:0,dmg:0,kind:0,tx:0,ty:0,alive:false}));
- g.seeds=mk(MAX_SEEDS,()=>({x:0,y:0,vx:0,vy:0,life:0,pierce:0,last:0,alive:false}));
+ g.seeds=mk(MAX_SEEDS,()=>({x:0,y:0,vx:0,vy:0,life:0,pierce:0,last:0,dmg:0,alive:false}));
  g.so=mk(MAX_SOULS,()=>({x:0,y:0,value:0,alive:false}));
  g.sp=mk(MAX_SPAWNS,()=>({x:0,y:0,t:0,kind:0,alive:false}));
  g.pf=mk(MAX_PUFFS,()=>({x:0,y:0,t:0}));
@@ -427,7 +448,7 @@ function puff(x,y){for(const p of g.pf)if(p.t<=0){p.x=x;p.y=y;p.t=8;return}}
 function drop_soul(x,y,value){for(const s of g.so)if(!s.alive){s.alive=true;s.x=x;s.y=y;s.value=value;return}if(value>0)gain_souls(value)}
 function enemy_init(e,k,x,y){
  const base_hp=[4,3,6,14,150];
- Object.assign(e,{x,y,vx:0,vy:0,hp:0,maxhp:0,cool:0,hit:0,orb:0,chcool:0,gcool:0,w:0,h:0,kind:k,alive:true});
+ Object.assign(e,{x,y,vx:0,vy:0,hp:0,maxhp:0,cool:0,hit:0,orb:0,chcool:0,gcool:0,mt:0,mut:false,w:0,h:0,kind:k,alive:true});
  /* monsters get tougher every wave, and faster toward the end */
  const w1=g.wave-1;let scale=1+HP_LIN*w1+HP_QUAD*w1*w1;
  if(k===EnBoss)scale=g.wave>=LAST_WAVE?BOSS_HP_20:BOSS_HP_10;
@@ -460,9 +481,10 @@ function keep_away(s){
   if(ex*ex+ey*ey>=18*18||side===1){s.x=x;s.y=y;return}
  }
 }
-function fire_seed(x,y,dx,dy,speed){
+/* mult: how many times the normal seed damage this one does (the mutated king's seeds hurt more) */
+function fire_seed(x,y,dx,dy,speed,mult){
  const d=Math.sqrt(dx*dx+dy*dy);if(d<0.01)return;
- for(const s of g.seeds)if(!s.alive){s.alive=true;s.x=x;s.y=y;s.vx=dx/d*speed;s.vy=dy/d*speed;s.life=200;return}
+ for(const s of g.seeds)if(!s.alive){s.alive=true;s.x=x;s.y=y;s.vx=dx/d*speed;s.vy=dy/d*speed;s.life=200;s.dmg=mult;return}
 }
 /* what a touch costs you: every kind hits in its own way, and harder as the waves go on */
 function touch_damage(k){
@@ -655,26 +677,31 @@ function move_enemy(e){
  case EnEye:
   /* keeps its distance and spits seeds */
   if(d>38){e.x+=ux*0.3*sp;e.y+=uy*0.3*sp}else if(d<28){e.x-=ux*0.25*sp;e.y-=uy*0.25*sp}
-  if(--e.cool<=0){fire_seed(cx-1,cy-1,dx,dy,0.9);e.cool=120}
+  if(--e.cool<=0){fire_seed(cx-1,cy-1,dx,dy,0.9,1);e.cool=120}
   break;
  case EnBrute:e.x+=ux*0.26*sp;e.y+=uy*0.26*sp;break;
- case EnBoss:
-  e.x+=ux*0.22*sp;e.y+=uy*0.22*sp;
+ case EnBoss:{
+  /* the Pumpkin King mutates at half health: twice as fast, and everything he does hurts twice as much */
+  if(g.wave>=LAST_WAVE&&!e.mut&&MUT_AT>0&&e.hp*100<=e.maxhp*MUT_AT){e.mut=true;e.mt=MUT_PAUSE;say('MUTATION!');S.boss()}
+  if(e.mt>0){e.mt--;break}   /* he stands still while he changes */
+  const ms=e.mut?MUT_SPEED:1;
+  e.x+=ux*0.22*sp*ms;e.y+=uy*0.22*sp*ms;
   if(--e.cool<=0){
    /* a ring of seeds, and now and then a few ghouls */
    const ring=g.wave>=LAST_WAVE?10:6;
-   for(let k=0;k<ring;k++){const a=k*6.2832/ring+g.tick*0.05;fire_seed(cx-1,cy-1,Math.cos(a),Math.sin(a),0.8)}
+   for(let k=0;k<ring;k++){const a=k*6.2832/ring+g.tick*0.05;fire_seed(cx-1,cy-1,Math.cos(a),Math.sin(a),0.8,e.mut?MUT_DMG:1)}
    if(rndi(2)===0){add_spawn(EnGhoul);add_spawn(EnGhoul)}
    e.cool=g.wave>=LAST_WAVE?80:110;
   }
   break;
+ }
  }
  e.x=clampf(e.x,0,SCREEN_W-e.w);e.y=clampf(e.y,TOP,SCREEN_H-e.h);
  if(e.hit>0)e.hit--;
  if(e.chcool>0)e.chcool--;
  /* touching the potato hurts */
  if(g.px+1<e.x+e.w&&g.px+6>e.x&&g.py+1<e.y+e.h&&g.py+6>e.y){
-  hurt(touch_damage(e.kind));
+  hurt(touch_damage(e.kind)*(e.mut?MUT_DMG:1));
   if(g.ch===ChTank&&e.chcool===0){
    /* the tank's thorns: the monster is hurt too, and thrown back unless it's the boss */
    e.hp-=2+idiv(g.wave,4)+at_least(eff(UpArmor),0);e.hit=3;e.chcool=30;
@@ -765,7 +792,7 @@ function game_update(){
   /* an onion ring in the way stops it */
   if(ONION_BLOCK)for(let k=0;k<onion_rings()&&s.alive;k++){const [ox,oy]=onion_pos(k);if(s.x+2>ox-2&&s.x<ox+3&&s.y+2>oy-2&&s.y<oy+3){s.alive=false;puff(Math.trunc(s.x)+1,Math.trunc(s.y)+1)}}
   if(!s.alive)continue;
-  if(s.x+2>g.px+1&&s.x<g.px+6&&s.y+2>g.py+1&&s.y<g.py+6){s.alive=false;hurt(seed_damage())}
+  if(s.x+2>g.px+1&&s.x<g.px+6&&s.y+2>g.py+1&&s.y<g.py+6){s.alive=false;hurt(seed_damage()*s.dmg)}
  }
  /* souls fly to you once you're close */
  const mr=magnet();
@@ -877,7 +904,7 @@ function enemy_sprite(e){
  case EnBat:return ((g.tick>>2)&1)?SPR_BAT2:SPR_BAT;
  case EnEye:return (e.cool<15&&((g.tick>>1)&1))?SPR_EYE2:SPR_EYE;
  case EnBrute:return SPR_BRUTE;
- default:return SPR_BOSS;
+ default:return (e.mut&&(e.mt===0||((g.tick>>2)&1)))?SPR_BOSS2:SPR_BOSS;
  }
 }
 function draw_arena(){
@@ -887,15 +914,17 @@ function draw_arena(){
  for(const e of g.en){
   if(!e.alive)continue;
   const s=enemy_sprite(e),rows=s.length,x=Math.trunc(e.x)+ox,y=Math.trunc(e.y);
-  if(e.hit>0)spr_solid(s,x,y);
+  if(e.hit>0||(e.mt>0&&((g.tick>>1)&1)))spr_solid(s,x,y);   /* hit, or flickering while he mutates */
   else{
    /* a light inside, so the outline monsters stay readable on top of things */
    set_color(0);boxf(x+1,y+1,e.w-2,rows-2);set_color(1);
    spr(s,x,y,g.px<e.x);
   }
-  if(e.kind===EnBoss){frame(34,TOP,60,4);boxf(35,TOP+1,idiv(e.hp*58,e.maxhp),2)}
+  if(e.kind===EnBoss){frame(34,TOP,60,4);boxf(35,TOP+1,idiv(e.hp*58,e.maxhp),2);
+   /* a notch where the Pumpkin King mutates */
+   if(g.wave>=LAST_WAVE&&!e.mut&&MUT_AT>0){set_color(0);boxf(35+idiv(58*MUT_AT,100),TOP+1,1,2);set_color(1)}}
  }
- for(const s of g.seeds)if(s.alive)spr(SPR_SEED,Math.trunc(s.x)+ox,Math.trunc(s.y),false);
+ for(const s of g.seeds)if(s.alive)spr(s.dmg>1?SPR_SEED2:SPR_SEED,Math.trunc(s.x)+ox,Math.trunc(s.y),false);
  for(const s of g.peas){
   if(!s.alive)continue;
   const x=Math.trunc(s.x)+ox,y=Math.trunc(s.y);
@@ -941,10 +970,14 @@ function draw_arena(){
  }
  /* the potato blinks while it can't be hurt */
  if(g.inv===0||((g.tick>>1)&1)){
-  const walking=g.up||g.down||g.left||g.right,s=(walking&&((g.tick>>2)&1))?SPR_POTATO2:SPR_POTATO;
+  const walking=g.up||g.down||g.left||g.right,alt=((g.tick>>2)&1)!==0;
+  /* every potato has its own look: two rows above the head, the body, and feet that step */
+  const s=CH_SPR[g.ch].slice();
+  if(g.ch===ChHot&&alt){s[0]=HOT_FLICKER[0];s[1]=HOT_FLICKER[1]}
+  if(walking&&alt)s[8]=CH_STEP[g.ch];
   const x=Math.trunc(g.px)+ox,y=Math.trunc(g.py);
   set_color(0);boxf(x-1,y-1,9,9);set_color(1);
-  spr(s,x,y,g.fx<0);
+  spr(s,x,y-2,g.fx<0);
   /* the pea gun points where it shoots */
   dot(x+3+Math.trunc(g.fx*5),y+3+Math.trunc(g.fy*5));
   dot(x+3+Math.trunc(g.fx*4),y+3+Math.trunc(g.fy*4));

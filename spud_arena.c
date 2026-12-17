@@ -22,6 +22,8 @@
  * garlic, a lucky clover, a second life, salt): one of each at most, only from
  * level 5 on, and the higher your level, the more often the shop has one.
  * Every potato pays for its trick: the card shows the price before you choose.
+ * In the arena each potato looks like its face on the card. The last boss
+ * mutates at half health: twice as fast, and twice the damage.
  * A touch costs 1 to 8 health depending on the monster and the wave; Armor
  * takes 1 off for every level, but never more than half of the hit.
  */
@@ -148,6 +150,20 @@
 #ifndef BOSS_HP_20
 #define BOSS_HP_20 120.0f
 #endif
+/* the Pumpkin King mutates when his health is down to MUT_AT percent: he stands still for MUT_PAUSE frames while he
+   changes, then walks MUT_SPEED times as fast and everything he does hurts MUT_DMG times as much (MUT_AT 0 = never) */
+#ifndef MUT_AT
+#define MUT_AT 50
+#endif
+#ifndef MUT_SPEED
+#define MUT_SPEED 2.0f
+#endif
+#ifndef MUT_DMG
+#define MUT_DMG 2
+#endif
+#ifndef MUT_PAUSE
+#define MUT_PAUSE 30
+#endif
 #ifndef BOSS_SPAWN_PCT
 #define BOSS_SPAWN_PCT 100
 #endif
@@ -174,7 +190,6 @@ static const char* const CH_TEXT[CH_COUNT][3] = {
 
 /* ---------- sprites: X is a dark pixel, o a light pixel, . is left alone ---------- */
 static const char* const SPR_POTATO[] = {"..XXX..", ".XXXXX.", "XoXXoXX", "XXXXXXX", "XXoooXX", ".XXXXX.", "..X.X.."};
-static const char* const SPR_POTATO2[] = {"..XXX..", ".XXXXX.", "XoXXoXX", "XXXXXXX", "XXoooXX", ".XXXXX.", ".X...X."};
 static const char* const SPR_GHOUL[] = {"..XXX..", ".X...X.", "X.X.X.X", "X.....X", "X.XXX.X", "X.....X", "X.X.X.X"};
 static const char* const SPR_GHOUL2[] = {"..XXX..", ".X...X.", "X.X.X.X", "X.....X", "X.XXX.X", "X.....X", ".X.X.X."};
 static const char* const SPR_BAT[] = {"X.....X", "XX...XX", "XXXXXXX", "..XoX..", "..X.X.."};
@@ -187,7 +202,13 @@ static const char* const SPR_BOSS[] = {"......XX.......", ".......X.......", "..
                                        "XX.XX.....XX.XX", "X..XXX...XXX..X", "X.............X", "X......X......X",
                                        "X.X.........X.X", "X.XX.X.X.X.XX.X", "X..XXXXXXXXX..X", ".XX.........XX.",
                                        "..XXXXXXXXXXX.."};
+/* the Pumpkin King after his mutation: thorns, a cracked crown, bigger eyes and two rows of teeth */
+static const char* const SPR_BOSS2[] = {"X..X..XX...X..X", ".X..X..X..X..X.", "..XXXXXXXXXXX..", ".XX...X.X...XX.",
+                                        "XXXX.......XXXX", "X.XXXX...XXXX.X", "X...XX...XX...X", "X......X......X",
+                                        "X.X.X.X.X.X.X.X", "X.............X", "X.X.X.X.X.X.X.X", ".XX.........XX.",
+                                        "..XXXXXXXXXXX.."};
 static const char* const SPR_SEED[] = {"XXX", "X.X", "XXX"};
+static const char* const SPR_SEED2[] = {"XXX", "XXX", "XXX"}; /* a seed of the mutated king: it hurts more */
 static const char* const SPR_RING[] = {".XXX.", "X...X", "X...X", "X...X", ".XXX."};
 static const char* const SPR_BEET[] = {".X..", ".XX.", "XXXX", ".XX."};
 static const char* const SPR_SOUL[] = {".X.", "XX.", "XXX", ".X."};
@@ -240,6 +261,23 @@ static const char* const CH_ICON[CH_COUNT][9] = {
     {".........", "..XXXXX..", ".XXXXXXX.", "XX.XXX.XX", "XXXXXXXXX", "XX.X.X.XX", "XXX.X.XXX", ".XXXXXXX.", "..X...X.."}, /* leech */
 };
 static const char* const SPR_TOT[] = {".XXX.", "XoXoX", "XXXXX", ".XXX.", ".X.X."};
+
+/* the eight potatoes in the arena, 7 wide: two rows above the head (flames, a hat), then the 7 rows of the body.
+   Each looks like its face on the character screen: the hot potato burns, the couch potato sits in its chair, the
+   tank is square with battlements, the twin has the tot's wide eyes, the scholar wears glasses, the merchant a top
+   hat and the leech shows its teeth. The last row is the feet; CH_STEP is the other step. */
+static const char* const CH_SPR[CH_COUNT][9] = {
+    {".......", ".......", "..XXX..", ".XXXXX.", "XoXXoXX", "XXXXXXX", "XXoooXX", ".XXXXX.", "..X.X.."}, /* spud */
+    {"..X....", ".XX.X..", "..XXX..", ".XXXXX.", "XoXXoXX", "XXXXXXX", "XXoooXX", ".XXXXX.", "..X.X.."}, /* hot potato */
+    {".......", ".......", "..XXX..", ".XoXoX.", "X.XXX.X", "XXXXXXX", "XXXXXXX", "XXXXXXX", "X.....X"}, /* couch potato */
+    {".......", "X..X..X", "XXXXXXX", "XoXXoXX", "XXXXXXX", "XXoooXX", "XXXXXXX", "XXXXXXX", "XX...XX"}, /* tank */
+    {".......", ".......", "..XXX..", ".XXXXX.", "XoXXXoX", "XXXXXXX", "XXXoXXX", ".XXXXX.", "..X.X.."}, /* twins */
+    {".......", ".......", "..XXX..", "XXXXXXX", "XooXooX", "XooXooX", "XXXXXXX", ".XoooX.", "..X.X.."}, /* scholar */
+    {"..XXX..", "..XXX..", "XXXXXXX", ".XXXXX.", "XoXXoXX", "XXXXXXX", "XXoooXX", ".XXXXX.", "..X.X.."}, /* merchant */
+    {".......", ".......", "..XXX..", ".XXXXX.", "XoXXoXX", "XXXXXXX", "XoXoXoX", ".XXXXX.", "..X.X.."}, /* leech */
+};
+static const char* const CH_STEP[CH_COUNT] = {".X...X.", ".X...X.", ".X...X.", ".XX.XX.", ".X...X.", ".X...X.", ".X...X.", ".X...X."};
+static const char* const HOT_FLICKER[2] = {"....X..", "..X.XX."}; /* the hot potato's flame leans the other way */
 
 /* ---------- the 3x5 pixel font: 15 cells per glyph, row by row ---------- */
 static const char* glyph(char ch) {
@@ -352,8 +390,10 @@ typedef struct {
     int hp, maxhp, cool, hit, orb, w, h; /* orb: time until an onion ring can hurt it again */
     int chcool; /* time until your character's fire or thorns can hurt it again */
     int gcool;  /* time until the garlic can hurt it again */
+    int mt;     /* the Pumpkin King: frames of his mutation left, he stands still while it runs */
     EnemyKind kind;
     bool alive;
+    bool mut; /* the Pumpkin King has mutated */
 } Enemy;
 
 typedef struct {
@@ -757,7 +797,8 @@ static void keep_away(const Game* g, Spawn* s) {
     }
 }
 
-static void fire_seed(Game* g, float x, float y, float dx, float dy, float speed) {
+/* mult: how many times the normal seed damage this one does (the mutated king's seeds hurt more) */
+static void fire_seed(Game* g, float x, float y, float dx, float dy, float speed, int mult) {
     float d = sqrtf(dx * dx + dy * dy);
     if(d < 0.01f) return;
     for(int i = 0; i < MAX_SEEDS; i++)
@@ -769,6 +810,7 @@ static void fire_seed(Game* g, float x, float y, float dx, float dy, float speed
             s->vx = dx / d * speed;
             s->vy = dy / d * speed;
             s->life = 200;
+            s->dmg = mult;
             return;
         }
 }
@@ -1212,7 +1254,7 @@ static void move_enemy(Game* g, Enemy* e, NotificationApp* n) {
             e->y -= uy * 0.25f * sp;
         }
         if(--e->cool <= 0) {
-            fire_seed(g, cx - 1, cy - 1, dx, dy, 0.9f);
+            fire_seed(g, cx - 1, cy - 1, dx, dy, 0.9f, 1);
             e->cool = 120;
         }
         break;
@@ -1220,15 +1262,27 @@ static void move_enemy(Game* g, Enemy* e, NotificationApp* n) {
         e->x += ux * 0.26f * sp;
         e->y += uy * 0.26f * sp;
         break;
-    case EnBoss:
-        e->x += ux * 0.22f * sp;
-        e->y += uy * 0.22f * sp;
+    case EnBoss: {
+        /* the Pumpkin King mutates at half health: twice as fast, and everything he does hurts twice as much */
+        if(g->wave >= LAST_WAVE && !e->mut && MUT_AT > 0 && e->hp * 100 <= e->maxhp * MUT_AT) {
+            e->mut = true;
+            e->mt = MUT_PAUSE;
+            say(g, "MUTATION!");
+            notification_message(n, &seq_boss);
+        }
+        if(e->mt > 0) {
+            e->mt--; /* he stands still while he changes */
+            break;
+        }
+        float ms = e->mut ? MUT_SPEED : 1.0f;
+        e->x += ux * 0.22f * sp * ms;
+        e->y += uy * 0.22f * sp * ms;
         if(--e->cool <= 0) {
             /* a ring of seeds, and now and then a few ghouls */
             int ring = g->wave >= LAST_WAVE ? 10 : 6;
             for(int k = 0; k < ring; k++) {
                 float a = k * 6.2832f / ring + g->tick * 0.05f;
-                fire_seed(g, cx - 1, cy - 1, cosf(a), sinf(a), 0.8f);
+                fire_seed(g, cx - 1, cy - 1, cosf(a), sinf(a), 0.8f, e->mut ? MUT_DMG : 1);
             }
             if(rndi(2) == 0) {
                 add_spawn(g, EnGhoul);
@@ -1238,13 +1292,14 @@ static void move_enemy(Game* g, Enemy* e, NotificationApp* n) {
         }
         break;
     }
+    }
     e->x = clampf(e->x, 0, SCREEN_W - e->w);
     e->y = clampf(e->y, TOP, SCREEN_H - e->h);
     if(e->hit > 0) e->hit--;
     if(e->chcool > 0) e->chcool--;
     /* touching the potato hurts */
     if(g->px + 1 < e->x + e->w && g->px + 6 > e->x && g->py + 1 < e->y + e->h && g->py + 6 > e->y) {
-        hurt(g, touch_damage(g, e->kind), n);
+        hurt(g, touch_damage(g, e->kind) * (e->mut ? MUT_DMG : 1), n);
         if(g->ch == ChTank && e->chcool == 0) {
             /* the tank's thorns: the monster is hurt too, and thrown back unless it's the boss */
             e->hp -= 2 + g->wave / 4 + at_least(eff(g, UpArmor), 0);
@@ -1435,7 +1490,7 @@ static void game_update(Game* g, NotificationApp* n) {
         if(!s->alive) continue;
         if(s->x + 2 > g->px + 1 && s->x < g->px + 6 && s->y + 2 > g->py + 1 && s->y < g->py + 6) {
             s->alive = false;
-            hurt(g, seed_damage(g), n);
+            hurt(g, seed_damage(g) * s->dmg, n);
         }
     }
 
@@ -1718,7 +1773,7 @@ static const char* const* enemy_sprite(const Game* g, const Enemy* e, int* rows)
     case EnBat: *rows = 5; return ((g->tick >> 2) & 1) ? SPR_BAT2 : SPR_BAT;
     case EnEye: *rows = 7; return (e->cool < 15 && ((g->tick >> 1) & 1)) ? SPR_EYE2 : SPR_EYE;
     case EnBrute: *rows = 9; return SPR_BRUTE;
-    default: *rows = 13; return SPR_BOSS;
+    default: *rows = 13; return (e->mut && (e->mt == 0 || ((g->tick >> 2) & 1))) ? SPR_BOSS2 : SPR_BOSS;
     }
 }
 
@@ -1741,7 +1796,7 @@ static void draw_arena(Canvas* c, Game* g) {
         if(!e->alive) continue;
         int rows, x = (int)e->x + ox, y = (int)e->y;
         const char* const* s = enemy_sprite(g, e, &rows);
-        if(e->hit > 0)
+        if(e->hit > 0 || (e->mt > 0 && ((g->tick >> 1) & 1))) /* hit, or flickering while he mutates */
             spr_solid(c, s, rows, x, y);
         else {
             /* a light inside, so the outline monsters stay readable on top of things */
@@ -1754,11 +1809,17 @@ static void draw_arena(Canvas* c, Game* g) {
             /* the boss's health bar over the top of the arena */
             canvas_draw_frame(c, 34, TOP, 60, 4);
             canvas_draw_box(c, 35, TOP + 1, e->hp * 58 / e->maxhp, 2);
+            if(g->wave >= LAST_WAVE && !e->mut && MUT_AT > 0) {
+                /* a notch where the Pumpkin King mutates */
+                canvas_set_color(c, ColorWhite);
+                canvas_draw_box(c, 35 + 58 * MUT_AT / 100, TOP + 1, 1, 2);
+                canvas_set_color(c, ColorBlack);
+            }
         }
     }
     /* seeds and peas */
     for(int i = 0; i < MAX_SEEDS; i++)
-        if(g->seeds[i].alive) spr(c, SPR_SEED, 3, (int)g->seeds[i].x + ox, (int)g->seeds[i].y, false, false);
+        if(g->seeds[i].alive) spr(c, g->seeds[i].dmg > 1 ? SPR_SEED2 : SPR_SEED, 3, (int)g->seeds[i].x + ox, (int)g->seeds[i].y, false, false);
     for(int i = 0; i < MAX_PEAS; i++) {
         Shot* s = &g->peas[i];
         if(!s->alive) continue;
@@ -1843,13 +1904,20 @@ static void draw_arena(Canvas* c, Game* g) {
     }
     /* the potato blinks while it can't be hurt */
     if(g->inv == 0 || ((g->tick >> 1) & 1)) {
-        bool walking = g->up || g->down || g->left || g->right;
-        const char* const* s = (walking && ((g->tick >> 2) & 1)) ? SPR_POTATO2 : SPR_POTATO;
+        bool walking = g->up || g->down || g->left || g->right, alt = ((g->tick >> 2) & 1) != 0;
+        /* every potato has its own look: two rows above the head, the body, and feet that step */
+        const char* s[9];
+        for(int i = 0; i < 9; i++) s[i] = CH_SPR[g->ch][i];
+        if(g->ch == ChHot && alt) {
+            s[0] = HOT_FLICKER[0];
+            s[1] = HOT_FLICKER[1];
+        }
+        if(walking && alt) s[8] = CH_STEP[g->ch];
         int x = (int)g->px + ox, y = (int)g->py;
         canvas_set_color(c, ColorWhite);
         canvas_draw_box(c, x - 1, y - 1, 9, 9);
         canvas_set_color(c, ColorBlack);
-        spr(c, s, 7, x, y, g->fx < 0, false);
+        spr(c, s, 9, x, y - 2, g->fx < 0, false);
         /* the pea gun points where it shoots */
         canvas_draw_dot(c, x + 3 + (int)(g->fx * 5), y + 3 + (int)(g->fy * 5));
         canvas_draw_dot(c, x + 3 + (int)(g->fx * 4), y + 3 + (int)(g->fy * 4));
