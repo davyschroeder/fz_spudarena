@@ -149,13 +149,13 @@ a.fz-pick:hover{border-color:var(--line-strong);transform:translateY(-2px)}
       <div>
         <h2>How to play</h2>
         <ul class="fz-rules">
-          <li><canvas width="16" height="16" data-s="potato"></canvas><span>First you pick one of eight potatoes, then your weapon: the pea gun, carrots, onion rings, popcorn or beet bombs. Walk with the D-pad; your weapon aims at the nearest monster and fires by itself. OK or Back pauses the game and shows your weapons, upgrades and level. On a touch screen you slide your thumb over the whole pad to walk; the OK button in the middle does nothing during a wave, so only Back pauses there.</span></li>
+          <li><canvas width="16" height="16" data-s="potato"></canvas><span>First you pick one of eight potatoes, then your weapon: the pea gun, carrots, onion rings, popcorn or beet bombs. Walk with the D-pad; your weapon aims at the nearest monster and fires by itself. OK or Back pauses the game and shows your weapons, upgrades and level; Up and Down turn the page when the list is long. On a touch screen you slide your thumb over the whole pad to walk; the OK button in the middle does nothing during a wave, so only Back pauses there.</span></li>
           <li><canvas width="16" height="16" data-s="ghoul"></canvas><span>A blinking cross shows where a monster comes up; stand on it and the monster comes up a bit farther away. Ghouls walk at you, bats flutter, eyes spit seeds from a distance and brutes push through everything. They don't all hit as hard: a bat takes 1 health, a ghoul 2 and a brute 4, and all of them more as the waves go on.</span></li>
           <li><canvas width="16" height="16" data-s="soul"></canvas><span>Monsters drop souls. Every soul you pick up is also XP: the line under the status bar fills up. Souls still on the floor when the wave ends are yours too, but they give no XP. Each level gives +1 max HP, and after the wave you choose one of three upgrades for free. Then the shop opens: choose a card with the D-pad and buy it with OK. Too few souls? The card still shows what it does, and OK holds it for the next shop. Reroll and Next wave are buttons at the bottom, so a wave only starts when you pick it.</span></li>
-          <li><canvas width="16" height="16" data-s="boss"></canvas><span>Waves 10 and 20 belong to the Pumpkin King. He takes a lot of hits (the last fight lasts a minute or more), and while he's out the arena keeps filling up with monsters. Now and then one of them leaves a heart that heals you. In wave 20 he mutates at half health, where the notch in his health bar is: "MUTATION!", and from then on he walks twice as fast and his touch and his seeds hurt twice as much. Beat him twice and you've survived the harvest.</span></li>
+          <li><canvas width="16" height="16" data-s="boss"></canvas><span>Waves 10 and 20 belong to the Pumpkin King. He takes a lot of hits (the first fight lasts about 50 seconds, the last a minute or more), and while he's out the arena keeps filling up with monsters. Now and then one of them leaves a heart that heals you. In wave 20 he mutates at half health, where the notch in his health bar is: "MUTATION!", and from then on he walks twice as fast and his touch and his seeds hurt twice as much. Beat him twice and you've survived the harvest.</span></li>
         </ul>
         <p class="fz-note">Eight potatoes, each with a rule of its own: Spud sprouts back once when it's mashed, Hot Potato leaves a trail of fire, Couch Potato fires twice as fast when it stands still, Tank has thorns that hurt and throw back whatever touches it, Twins bring a tater tot that shoots along, Scholar gets double XP, Merchant shops cheaper and earns interest, and Leech heals by killing but gets no refill between waves. Every one of them pays for its trick: less health, less speed or damage, a dearer shop or hits that hurt more. The card shows the price before you choose. In the arena each potato looks like its face on the card: a flame on the Hot Potato's head, the Couch Potato in its chair, battlements on the Tank, glasses for the Scholar, a top hat for the Merchant and teeth for the Leech.</p>
-        <p class="fz-note">Eleven upgrades: damage, fire rate, range, more peas, piercing peas, speed, health, regeneration, armour (1 less damage from every hit per level, but never less than half of it), a soul magnet and harvest, which gives you souls after every wave. Now and then the shop also has an item that changes more than one thing at once, some for the better and some for the worse. You start every wave with full health.</p>
+        <p class="fz-note">Eleven upgrades: damage, fire rate, range, more peas, piercing peas, speed, health, regeneration, armour (1 less damage from every hit per level, but never less than half of it), a soul magnet and harvest, which gives you souls after every wave. The shop also sells items, in tiers. Tier 1 items cost only a few souls and give one small plus: Chips, Socks, Twine, Straw, Jar and Plaster. The first three shops always have one. From wave 4 the tier 2 items join in, and each of those changes more than one thing at once, some for the better and some for the worse. You start every wave with full health.</p>
         <p class="fz-note">The shop also sells the weapons you didn't pick, and they all fire by themselves: the pea gun, carrots that go through everything, onion rings that circle around you and stop seeds, popcorn that bursts in all directions and beet bombs that blast everything around them. Buy one again to level it up.</p>
         <p class="fz-note">Sometimes a card has a star: a rare item. Each one changes a rule, and you can have each of them once. Gold Spud makes souls count 1.5 times, Cooker blasts everything around you every 8 seconds, Garlic wilts the monsters near you, Clover makes 1 in 4 hits miss, Sprout brings you back once when you're mashed, and Salt makes 1 in 4 shots hit three times as hard. They only turn up from level 5 on, and the higher your level, the more often the shop has one.</p>
       </div>
@@ -200,12 +200,15 @@ ufbt launch</pre>
 const root=document.querySelector('[data-game="spud-arena-flipper"]');
 if(root){
 /* the Pumpkin King: his health times the normal 150, and how fast monsters come while he's out (percent of a normal wave's wait) */
-const BOSS_HP_10=2.5,BOSS_HP_20=120,BOSS_SPAWN_PCT=100;
+const BOSS_HP_10=5,BOSS_HP_20=150,BOSS_SPAWN_PCT=100;
+/* the shop's item tiers: tier 2 (the six items with a price to them) joins from this wave on, and up to wave
+   COMMON_SURE the first card is always a tier 1 item, as long as there is one you don't have */
+const TIER2_FROM=4,COMMON_SURE=3;
 /* the Pumpkin King mutates when his health is down to MUT_AT percent: he stands still for MUT_PAUSE frames while he
    changes, then walks MUT_SPEED times as fast and everything he does hurts MUT_DMG times as much (MUT_AT 0 = never) */
 const MUT_AT=50,MUT_SPEED=2,MUT_DMG=2,MUT_PAUSE=30;
 /* the numbers the balance hangs on (the same ones as in spud_arena.c) */
-const START_HP=20,HEALTH_UP=5,DMG_STEP=6,BOSS_DMG_10=4,BOSS_DMG_20=8,SPEED_GROW=0.03,HP_LIN=0.15,HP_QUAD=0.07,BOSS_GROUP=1,SPAWN_BASE=54,
+const START_HP=20,HEALTH_UP=5,DMG_STEP=6,BOSS_DMG_10=4,BOSS_DMG_20=8,SPEED_GROW=0.03,HP_LIN=0.15,HP_QUAD=0.09,BOSS_GROUP=1,SPAWN_BASE=54,
  HEART_ODDS=5,HEART_HEAL=5,LEECH_KILLS=3,ONION_HIT=5,ONION_BLOCK=true,COUCH_TICK=0,COUCH_ARMOR=1,
  RARE_FROM=5,RARE_BASE=3,RARE_STEP=2,RARE_MAX=15,
  /* what each potato pays for its trick */
@@ -316,6 +319,12 @@ const ICONS=[
  [".XX...XX.","XXXX.XXXX",".XXXXXXX.","...XXX...",".XXXXXXX.","XXXX.XXXX",".XX.X.XX.","....X....","...X....."], /* clover */
  ["..XX.....",".XXXX.XX.","..XXXXXXX","....X.XX.","....X....","....X....","..XXXXX..",".XXXXXXX.","..XXXXX.."], /* sprout */
  ["...XXX...","..X.X.X..","..XXXXX..","..X...X..","..X.X.X..","..X.XXX..","..X...X..","..X...X..","..XXXXX.."], /* salt shaker */
+ [".X.X.X.X.",".X.X.X.X.",".X.X.X.X.","XXXXXXXXX","X.......X",".X.....X.",".X.....X.","..X...X..","..XXXXX.."], /* chips */
+ ["..XXXX...","..X..X...","..X..X...","..X..X...","..X..XX..","..X....X.","..X.....X","...X....X","....XXXX."], /* socks */
+ ["..XXXXX..",".X.X.X.X.","X.X.X.X.X","XX.X.X.XX","X.X.X.X.X",".X.X.X.X.","..XXXXX..",".......X.","......X.."], /* twine */
+ ["......XX.",".....X...",".XXXXXXX.",".X..X..X.",".X..X..X.",".X..X..X.","..X.X.X..","..X...X..","..XXXXX.."], /* straw */
+ ["..XXXXX..","..X...X..",".XXXXXXX.","X.......X","X...X...X","X..X.X..X","X...X...X","X.......X",".XXXXXXX."], /* jar */
+ ["......XX.",".....X..X","....X.X.X","...X.X.X.","..X.X.X..",".X.X.X...","X.X.X....","X..X.....",".XX......"], /* plaster */
 ];
 const SPR_STAR=["..X..","XXXXX",".XXX.","XX.XX","X...X"];
 const FONT={A:".X.X.XXXXX.XX.X",B:"XX.X.XXX.X.XXX.",C:".XXX..X..X...XX",D:"XX.X.XX.XX.XXX.",E:"XXXX..XX.X..XXX",F:"XXXX..XX.X..X..",G:".XXX..X.XX.X.XX",H:"X.XX.XXXXX.XX.X",I:"XXX.X..X..X.XXX",J:"..X..X..XX.X.X.",K:"X.XX.XXX.X.XX.X",L:"X..X..X..X..XXX",M:"X.XXXXXXXX.XX.X",N:"XX.X.XX.XX.XX.X",O:".X.X.XX.XX.X.X.",P:"XX.X.XXX.X..X..",Q:".X.X.XX.XX.X.XX",R:"XX.X.XXX.X.XX.X",S:".XXX...X...XXX.",T:"XXX.X..X..X..X.",U:"X.XX.XX.XX.XXXX",V:"X.XX.XX.XX.X.X.",W:"X.XX.XXXXXXXX.X",X:"X.XX.X.X.X.XX.X",Y:"X.XX.X.X..X..X.",Z:"XXX..X.X.X..XXX",
@@ -323,21 +332,31 @@ const FONT={A:".X.X.XXXXX.XX.X",B:"XX.X.XXX.X.XXX.",C:".XXX..X..X...XX",D:"XX.X.
  ':':"....X.....X....",'?':"XXX..X.X.....X.",',':"..........X.X..",'!':".X..X..X.....X.",'+':"....X.XXX.X....",'-':"......XXX......",'.':".............X.",'/':"..X..X.X.X..X..",'%':"X.X..X.X.X..X.X",'^':".X.X.X.........",'v':".........X.X.X.",'=':"...XXX...XXX...",'<':"..X.X.X...X...X",'>':"X...X...X.X.X.."};
 
 const EnGhoul=0,EnBat=1,EnEye=2,EnBrute=3,EnBoss=4;
-/* then four weapons (level 0 means you don't have it yet) and six items you can buy once */
+/* then five weapons (level 0 means you don't have it yet), six tier 2 items you can buy once, six rare items and
+   six cheap tier 1 items */
 const UpDamage=0,UpRate=1,UpRange=2,UpMulti=3,UpPierce=4,UpSpeed=5,UpHealth=6,UpRegen=7,UpArmor=8,UpMagnet=9,UpHarvest=10,WpPea=11,WpCarrot=12,WpOnion=13,WpCorn=14,WpBeet=15,
  ItMasher=16,ItFryer=17,ItPeeler=18,ItSpudnik=19,ItCompost=20,ItPotLid=21,
- RaGold=22,RaCooker=23,RaGarlic=24,RaClover=25,RaSprout=26,RaSalt=27,UP_COUNT=28,FIRST_WEAPON=WpPea,FIRST_ITEM=ItMasher,WEAPONS=5,
+ RaGold=22,RaCooker=23,RaGarlic=24,RaClover=25,RaSprout=26,RaSalt=27,
+ CoChips=28,CoSocks=29,CoTwine=30,CoStraw=31,CoJar=32,CoPlaster=33,UP_COUNT=34,FIRST_WEAPON=WpPea,FIRST_ITEM=ItMasher,WEAPONS=5,
  /* rare items: one of each at most, each changes a rule, and the higher your level the more often the shop has one */
- FIRST_RARE=RaGold,RARES=6;
+ FIRST_RARE=RaGold,RARES=6,
+ /* common items, the lowest tier: cheap, one small plus each, and what the first shops sell. The six items with a
+    price to them are tier 2 and join from wave TIER2_FROM; the rare ones are the top tier */
+ FIRST_COMMON=CoChips,COMMONS=6;
 const IS_WEAPON=u=>u>=FIRST_WEAPON&&u<FIRST_ITEM;
-const IS_RARE=u=>u>=FIRST_RARE;
+const IS_COMMON=u=>u>=FIRST_COMMON;
+const IS_RARE=u=>u>=FIRST_RARE&&u<FIRST_COMMON;
 const IS_ITEM=u=>u>=FIRST_ITEM&&u<FIRST_RARE;
+/* tier 1 and tier 2 items change stats by the ITEM_FX table: which row is theirs */
+const HAS_FX=u=>IS_ITEM(u)||IS_COMMON(u);
+const FX_ROW=u=>IS_COMMON(u)?6+u-FIRST_COMMON:u-FIRST_ITEM;
 const ShPea=0,ShCarrot=1,ShCorn=2,ShBomb=3;
-const UP_NAME=["DAMAGE","RATE","RANGE","MULTI","PIERCE","SPEED","HEALTH","REGEN","ARMOR","MAGNET","HARVEST","PEA GUN","CARROT","ONION","CORN","BEET","MASHER","FRYER","PEELER","SPUDNIK","COMPOST","POT LID","GOLD SPUD","COOKER","GARLIC","CLOVER","SPROUT","SALT"];
+const UP_NAME=["DAMAGE","RATE","RANGE","MULTI","PIERCE","SPEED","HEALTH","REGEN","ARMOR","MAGNET","HARVEST","PEA GUN","CARROT","ONION","CORN","BEET","MASHER","FRYER","PEELER","SPUDNIK","COMPOST","POT LID","GOLD SPUD","COOKER","GARLIC","CLOVER","SPROUT","SALT","CHIPS","SOCKS","TWINE","STRAW","JAR","PLASTER"];
 const UP_DESC=["+1 DAMAGE FOR ALL WEAPONS","SHOOT FASTER","ALL WEAPONS REACH FARTHER","ONE MORE PEA PER SHOT","PEAS GO THROUGH ONE MORE","WALK FASTER","+5 MAX HP","HEAL OVER TIME","-1 DAMAGE FROM EVERY HIT","PULL SOULS FROM FARTHER","MORE SOULS AFTER EVERY WAVE","SHOOTS PEAS AT THE NEAREST","THROWS CARROTS THAT PIERCE ALL","RINGS CIRCLE YOU AND STOP SEEDS","POPCORN BURSTS ALL AROUND","LOBS BEET BOMBS THAT BLAST","","","","","","",
- "RARE: SOULS COUNT 1.5 TIMES","RARE: A BIG BLAST EVERY 8 SEC","RARE: MONSTERS NEAR YOU WILT","RARE: 1 IN 4 HITS MISSES YOU","RARE: MASHED? SPROUT BACK ONCE","RARE: 1 IN 4 SHOTS HITS 3X"];
-const UP_COST=[7,6,4,12,9,4,5,7,8,4,8,9,10,9,9,12,9,9,9,8,8,8,14,14,10,12,12,14];
-const UP_MAX=[6,5,4,3,3,4,5,4,3,3,5,3,3,3,3,3,1,1,1,1,1,1,1,1,1,1,1,1];
+ "RARE: SOULS COUNT 1.5 TIMES","RARE: A BIG BLAST EVERY 8 SEC","RARE: MONSTERS NEAR YOU WILT","RARE: 1 IN 4 HITS MISSES YOU","RARE: MASHED? SPROUT BACK ONCE","RARE: 1 IN 4 SHOTS HITS 3X",
+ "","","","","",""]; /* tier 1 items list what they change too */
+const UP_COST=[7,6,4,12,9,4,5,7,8,4,8,9,10,9,9,12,9,9,9,8,8,8,14,14,10,12,12,14,2,2,2,2,3,4];
+const UP_MAX=[6,5,4,3,3,4,5,4,3,3,5,3,3,3,3,3,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1];
 /* what each item changes: an upgrade and how many levels up or down; for Health it's max health itself,
    for Harvest the souls per wave */
 const ITEM_FX=[
@@ -347,6 +366,12 @@ const ITEM_FX=[
  [[UpSpeed,2],[UpRate,1],[UpHealth,-5]],   /* spudnik */
  [[UpHarvest,6],[UpSpeed,-1]],             /* compost */
  [[UpArmor,2],[UpSpeed,-1],[UpRate,-1]],   /* pot lid */
+ [[UpHealth,3]],                           /* chips */
+ [[UpSpeed,1]],                            /* socks */
+ [[UpMagnet,1]],                           /* twine */
+ [[UpRange,1]],                            /* straw */
+ [[UpHarvest,2]],                          /* jar */
+ [[UpRegen,1]],                            /* plaster */
 ];
 
 /* ---------- sound: the Flipper's buzzer, as square waves ---------- */
@@ -384,7 +409,7 @@ const S={
 };
 
 /* ---------- the game, as in spud_arena.c ---------- */
-const g={st:'title',back_to:'play',tick:0,px:0,py:0,fx:1,fy:0,hp:0,maxhp:START_HP,inv:0,gun_cool:0,regen_t:0,soul_snd:0,up:false,down:false,left:false,right:false,
+const g={st:'title',back_to:'play',page:0,tick:0,px:0,py:0,fx:1,fy:0,hp:0,maxhp:START_HP,inv:0,gun_cool:0,regen_t:0,soul_snd:0,up:false,down:false,left:false,right:false,
  wave:0,wave_t:0,spawn_t:0,souls:0,harvested:0,kills:0,best_wave:0,best_kills:0,msg_t:0,shake:0,boss_wave:false,boss_out:false,new_best:false,msg:'',
  lvl:new Array(UP_COUNT).fill(0),offer:[0,0,0],sold:[false,false,false],held:[false,false,false],sel:0,rerolls:0,shop_lock:0,pick:0,ch:0,leech:0,xp_carry:0,sprouted:0,cook_t:0,gold_carry:0,still:0,tx:0,ty:0,tot_cool:0,ember_t:0,em:[],xp:0,plevel:0,lv_ups:0,lv_offer:[0,0,0],harvest:0,last_harvest:0,bonus:new Array(UP_COUNT).fill(0),en:[],peas:[],seeds:[],so:[],sp:[],pf:[],bm:[],wcool:[0,0,0,0]};
 const mk=(n,f)=>Array.from({length:n},f);
@@ -510,14 +535,27 @@ const useless=k=>k===UpMulti?g.lvl[WpPea]===0:k===UpPierce?g.lvl[WpPea]===0&&g.l
 function on_other_card(i,k){for(let j=0;j<3;j++)if(j!==i&&(g.held[j]||j<i)&&g.offer[j]===k)return true;return false}
 /* rare items only turn up from level RARE_FROM on, and more often with every level after it */
 const rare_chance=()=>g.plevel<RARE_FROM?0:Math.min(RARE_BASE+RARE_STEP*(g.plevel-RARE_FROM),RARE_MAX);
+/* the item on a card: the first waves only have the cheap tier 1 ones, later the six of tier 2 join in */
+function roll_item(){
+ if(g.wave<TIER2_FROM)return FIRST_COMMON+rndi(COMMONS);
+ const r=rndi(COMMONS+6);
+ return r<COMMONS?FIRST_COMMON+r:FIRST_ITEM+r-COMMONS;
+}
 function roll_offers(){
  for(let i=0;i<3;i++){
   if(g.held[i]){g.sold[i]=false;continue}
   let k=0;
+  /* the first shops always have something cheap: a tier 1 item on the first card */
+  const sure=(i===0&&g.wave<=COMMON_SURE);
   for(let t=0;t<50;t++){
+   if(sure&&t<25){
+    k=FIRST_COMMON+rndi(COMMONS);
+    if(!on_other_card(i,k)&&g.lvl[k]<UP_MAX[k])break;
+    continue;
+   }
    /* mostly upgrades, now and then a weapon, less often an item */
    const r=rndi(100);
-   k=r<18?FIRST_ITEM+rndi(6):r<38?FIRST_WEAPON+rndi(WEAPONS):rndi(FIRST_WEAPON);
+   k=r<18?roll_item():r<38?FIRST_WEAPON+rndi(WEAPONS):rndi(FIRST_WEAPON);
    /* a rare item instead: the higher your level, the more often */
    if(rndi(100)<rare_chance())k=FIRST_RARE+rndi(RARES);
    if(useless(k))continue;
@@ -828,7 +866,7 @@ function apply_char(){
 }
 function apply_up(u){
  g.lvl[u]++;if(u===UpHealth)g.maxhp+=HEALTH_UP;if(u===UpHarvest)g.harvest+=4;
- if(IS_ITEM(u))for(const [st,am] of ITEM_FX[u-FIRST_ITEM]){
+ if(HAS_FX(u))for(const [st,am] of ITEM_FX[FX_ROW(u)]){
   if(st===UpHealth){g.maxhp=at_least(g.maxhp+am,3);if(g.hp>g.maxhp)g.hp=g.maxhp}
   else if(st===UpHarvest)g.harvest=at_least(g.harvest+am,0);
   else g.bonus[st]+=am;
@@ -1056,7 +1094,7 @@ function draw_shop(){
   text(UP_NAME[u],x+idiv(40-text_w(UP_NAME[u],1),2),y+14,1);
   if(g.sold[i]){const t=g.lvl[u]>=UP_MAX[u]&&!on?'MAX':'SOLD';text(t,x+idiv(40-text_w(t,1),2),y+22,1)}
   else{
-   const lv=IS_RARE(u)?'RARE':u>=FIRST_ITEM?'ITEM':IS_WEAPON(u)&&g.lvl[u]===0?'NEW':'LV'+(g.lvl[u]+1);text(lv,x+idiv(40-text_w(lv,1),2),y+21,1);
+   const lv=IS_RARE(u)?'RARE':IS_COMMON(u)?'TIER 1':u>=FIRST_ITEM?'TIER 2':IS_WEAPON(u)&&g.lvl[u]===0?'NEW':'LV'+(g.lvl[u]+1);text(lv,x+idiv(40-text_w(lv,1),2),y+21,1);
    const c=String(up_cost(u)),tw=text_w(c,1);
    spr(SPR_SOUL,x+idiv(40-tw-5,2),y+28,false);text(c,x+idiv(40-tw-5,2)+5,y+27,1);
    if(g.souls<up_cost(u)&&on&&((g.tick>>3)&1))hline(x+4,y+30,x+35);
@@ -1084,24 +1122,27 @@ function draw_shop(){
 /* what a card does, as one line: an upgrade's own text, or an item's list of changes */
 function card_text(u){
  if(u<FIRST_ITEM||IS_RARE(u))return UP_DESC[u];
- return ITEM_FX[u-FIRST_ITEM].map(([st,am])=>(am>0?'+':'-')+Math.abs(am)+' '+(st===UpHealth?'HP':UP_NAME[st])).join(' ');
+ return ITEM_FX[FX_ROW(u)].map(([st,am])=>(am>0?'+':'-')+Math.abs(am)+' '+(st===UpHealth?'HP':UP_NAME[st])).join(' ');
 }
+/* the pause screen's list holds 21 things to a page */
+function stat_pages(){let n=0;for(let k=0;k<UP_COUNT;k++)if(g.lvl[k]>0)n++;return at_least(idiv(n+20,21),1)}
 /* the pause screen: how you're doing, and everything you have */
 function draw_stats(){
  text('PAUSED  W'+g.wave+'  '+CH_NAME[g.ch],0,1,1);
  const sl=String(g.souls),w=text_w(sl,1);text(sl,SCREEN_W-w,1,1);spr(SPR_SOUL,SCREEN_W-w-5,2,false);
  for(let x=0;x<SCREEN_W;x+=2)dot(x,8);
  text('HP '+g.hp+'/'+g.maxhp+'  LV '+g.plevel+'  KILLS '+g.kills,0,11,1);
- /* the weapons you bought, then the upgrades, then the items: three columns */
- let n=0;
+ /* the weapons you bought, then the upgrades, then the items: three columns, seven rows to a page */
+ const pages=stat_pages(),page=g.page%pages;let n=0;
  for(let k=0;k<UP_COUNT;k++){
   const u=k<WEAPONS?FIRST_WEAPON+k:(k<FIRST_WEAPON+WEAPONS?k-WEAPONS:k);
   if(g.lvl[u]===0)continue;
-  text(u>=FIRST_ITEM?UP_NAME[u]:UP_NAME[u]+' '+g.lvl[u],(n%3)*43,17+idiv(n,3)*6,1);
-  if(++n>=24)break; /* the screen is full */
+  if(idiv(n,21)===page)text(u>=FIRST_ITEM?UP_NAME[u]:UP_NAME[u]+' '+g.lvl[u],(n%3)*43,17+idiv(n%21,3)*6,1);
+  n++;
  }
- /* with more than seven rows the list takes the hint's line too */
- if(n<=21)text_c('OK OR ESC = GO ON',59,1);
+ /* more than one page: the two hints take turns */
+ if(pages>1&&((g.tick>>5)&1))text_c('UP/DOWN = PAGE '+(page+1)+'/'+pages,59,1);
+ else text_c('OK OR ESC = GO ON',59,1);
 }
 function draw(){
  FB.fill(0);set_color(1);
@@ -1143,15 +1184,19 @@ function handle(k,type){
    if(k==='ok'){g.lvl[FIRST_WEAPON+g.pick]=1;apply_char();g.msg_t=50;g.st='play';S.start()}
    break;
   case 'level':if(k!=='back')level_key(k);break;
-  case 'play':if(k==='ok'){g.back_to='play';g.st='pause';S.pause()}break;
-  case 'pause':if(k==='ok'){g.st=g.back_to;S.resume()}break;
+  case 'play':if(k==='ok'){g.back_to='play';g.st='pause';g.page=0;S.pause()}break;
+  case 'pause':
+   if(k==='ok'){g.st=g.back_to;S.resume()}
+   else if(k==='down'||k==='right')g.page=(g.page+1)%stat_pages();
+   else if(k==='up'||k==='left')g.page=(g.page+stat_pages()-1)%stat_pages();
+   break;
   case 'shop':if(k!=='back')shop_key(k);break;
   case 'over':case 'win':if(k==='ok'&&g.tick>20){game_reset();g.st='char';S.move()}break;
   }
  }else if(type==='short'&&k==='back'){
   if(g.st==='pick')g.st='char';
   else if(g.st==='char')g.st='title';
-  else if(g.st==='play'||g.st==='shop'||g.st==='level'){g.back_to=g.st;g.st='pause';S.pause()}
+  else if(g.st==='play'||g.st==='shop'||g.st==='level'){g.back_to=g.st;g.st='pause';g.page=0;S.pause()}
   else if(g.st==='pause'){g.st=g.back_to;S.resume()}
   else if(g.st==='over'||g.st==='win')g.st='title';
  }
@@ -1203,7 +1248,7 @@ best_load();game_reset();g.st='title';
 
 /* off screen: pause, and stop drawing until the handheld is back in view */
 let onscreen=true;
-try{const io=new IntersectionObserver(es=>{for(const e of es){onscreen=e.isIntersecting;if(!onscreen){Object.keys(held).forEach(up);if(g.st==='play'){g.back_to='play';g.st='pause'}}}});io.observe(dev)}catch(_){}
+try{const io=new IntersectionObserver(es=>{for(const e of es){onscreen=e.isIntersecting;if(!onscreen){Object.keys(held).forEach(up);if(g.st==='play'){g.back_to='play';g.st='pause';g.page=0}}}});io.observe(dev)}catch(_){}
 let last=performance.now(),acc=0;const DT=1000/FPS;
 function loop(now){requestAnimationFrame(loop);if(!onscreen){last=now;return}acc+=Math.min(250,now-last);last=now;while(acc>=DT){game_update();acc-=DT}draw();flush()}
 requestAnimationFrame(loop);

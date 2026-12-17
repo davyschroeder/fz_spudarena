@@ -11,13 +11,15 @@
  * popcorn or beet bombs. The others can turn up in the shop later.
  * Souls you pick up are also XP (the line under the status bar fills up). Every
  * level gives +1 max HP and, after the wave, one free upgrade out of three.
- * OK or Back: pause, with your weapons and upgrades
+ * OK or Back: pause, with your weapons and upgrades (Up/Down: next page)
  * Back on the title screen, or hold Back: quit
  * Shop: the D-pad chooses a card, Reroll or Next wave; OK buys or confirms.
  *       OK on a card you can't pay yet holds it for the next shop.
  * The shop sells the five weapons (the ones you don't have yet, or a level up).
- * They all fire by themselves. And six items that each
- * change more than one thing, some for the better and some for the worse.
+ * They all fire by themselves. Items come in tiers: tier 1 items are cheap
+ * (2 to 4 souls) and give one small plus, and the first shops always have one.
+ * From wave 4 tier 2 joins: six items that each change more than one thing,
+ * some for the better and some for the worse.
  * Rare items change a rule (souls count 1.5 times, a blast every 8 seconds,
  * garlic, a lucky clover, a second life, salt): one of each at most, only from
  * level 5 on, and the higher your level, the more often the shop has one.
@@ -138,17 +140,25 @@
 #define HP_LIN 0.15f /* how the monsters' health grows with the waves: 1 + HP_LIN * w + HP_QUAD * w * w */
 #endif
 #ifndef HP_QUAD
-#define HP_QUAD 0.07f
+#define HP_QUAD 0.09f
 #endif
 #ifndef BOSS_GROUP
 #define BOSS_GROUP 1 /* this many more monsters in every group while the boss is out */
 #endif
 /* the Pumpkin King: his health times the normal 150, and how fast monsters come while he's out (percent of a normal wave's wait) */
 #ifndef BOSS_HP_10
-#define BOSS_HP_10 2.5f
+#define BOSS_HP_10 5.0f
+#endif
+/* the shop's item tiers: tier 2 (the six items with a price to them) joins from this wave on, and up to wave
+   COMMON_SURE the first card is always a tier 1 item, as long as there is one you don't have */
+#ifndef TIER2_FROM
+#define TIER2_FROM 4
+#endif
+#ifndef COMMON_SURE
+#define COMMON_SURE 3
 #endif
 #ifndef BOSS_HP_20
-#define BOSS_HP_20 120.0f
+#define BOSS_HP_20 150.0f
 #endif
 /* the Pumpkin King mutates when his health is down to MUT_AT percent: he stands still for MUT_PAUSE frames while he
    changes, then walks MUT_SPEED times as fast and everything he does hurts MUT_DMG times as much (MUT_AT 0 = never) */
@@ -246,6 +256,12 @@ static const char* const ICONS[][9] = {
     {".XX...XX.", "XXXX.XXXX", ".XXXXXXX.", "...XXX...", ".XXXXXXX.", "XXXX.XXXX", ".XX.X.XX.", "....X....", "...X....."}, /* clover */
     {"..XX.....", ".XXXX.XX.", "..XXXXXXX", "....X.XX.", "....X....", "....X....", "..XXXXX..", ".XXXXXXX.", "..XXXXX.."}, /* sprout */
     {"...XXX...", "..X.X.X..", "..XXXXX..", "..X...X..", "..X.X.X..", "..X.XXX..", "..X...X..", "..X...X..", "..XXXXX.."}, /* salt shaker */
+    {".X.X.X.X.", ".X.X.X.X.", ".X.X.X.X.", "XXXXXXXXX", "X.......X", ".X.....X.", ".X.....X.", "..X...X..", "..XXXXX.."}, /* chips */
+    {"..XXXX...", "..X..X...", "..X..X...", "..X..X...", "..X..XX..", "..X....X.", "..X.....X", "...X....X", "....XXXX."}, /* socks */
+    {"..XXXXX..", ".X.X.X.X.", "X.X.X.X.X", "XX.X.X.XX", "X.X.X.X.X", ".X.X.X.X.", "..XXXXX..", ".......X.", "......X.."}, /* twine */
+    {"......XX.", ".....X...", ".XXXXXXX.", ".X..X..X.", ".X..X..X.", ".X..X..X.", "..X.X.X..", "..X...X..", "..XXXXX.."}, /* straw */
+    {"..XXXXX..", "..X...X..", ".XXXXXXX.", "X.......X", "X...X...X", "X..X.X..X", "X...X...X", "X.......X", ".XXXXXXX."}, /* jar */
+    {"......XX.", ".....X..X", "....X.X.X", "...X.X.X.", "..X.X.X..", ".X.X.X...", "X.X.X....", "X..X.....", ".XX......"}, /* plaster */
 };
 static const char* const SPR_STAR[] = {"..X..", "XXXXX", ".XXX.", "XX.XX", "X...X"};
 
@@ -344,23 +360,34 @@ typedef struct {
 } AppEvent;
 
 typedef enum { EnGhoul, EnBat, EnEye, EnBrute, EnBoss } EnemyKind;
-/* then five weapons (level 0 means you don't have it yet) and six items you can buy once */
+/* then five weapons (level 0 means you don't have it yet), six tier 2 items you can buy once, six rare items and
+   six cheap tier 1 items */
 typedef enum { UpDamage, UpRate, UpRange, UpMulti, UpPierce, UpSpeed, UpHealth, UpRegen, UpArmor, UpMagnet, UpHarvest, WpPea, WpCarrot, WpOnion, WpCorn, WpBeet,
                ItMasher, ItFryer, ItPeeler, ItSpudnik, ItCompost, ItPotLid,
-               RaGold, RaCooker, RaGarlic, RaClover, RaSprout, RaSalt, UP_COUNT } UpKind;
+               RaGold, RaCooker, RaGarlic, RaClover, RaSprout, RaSalt,
+               CoChips, CoSocks, CoTwine, CoStraw, CoJar, CoPlaster, UP_COUNT } UpKind;
 #define FIRST_ITEM ItMasher
 /* rare items: one of each at most, each changes a rule, and the higher your level the more often the shop has one */
 #define FIRST_RARE RaGold
 #define RARES 6
-#define IS_RARE(u) ((u) >= FIRST_RARE)
+/* common items, the lowest tier: cheap, one small plus each, and what the first shops sell. The six items with a
+   price to them are tier 2 and join from wave TIER2_FROM; the rare ones are the top tier */
+#define FIRST_COMMON CoChips
+#define COMMONS 6
+#define IS_COMMON(u) ((u) >= FIRST_COMMON)
+#define IS_RARE(u) ((u) >= FIRST_RARE && (u) < FIRST_COMMON)
 #define IS_ITEM(u) ((u) >= FIRST_ITEM && (u) < FIRST_RARE)
+/* tier 1 and tier 2 items change stats by the ITEM_FX table: which row is theirs */
+#define HAS_FX(u) (IS_ITEM(u) || IS_COMMON(u))
+#define FX_ROW(u) (IS_COMMON(u) ? 6 + (u) - FIRST_COMMON : (u) - FIRST_ITEM)
 #define FIRST_WEAPON WpPea
 #define WEAPONS 5
 #define IS_WEAPON(u) ((u) >= FIRST_WEAPON && (u) < FIRST_ITEM)
 
 static const char* const UP_NAME[UP_COUNT] = {"DAMAGE", "RATE", "RANGE", "MULTI", "PIERCE", "SPEED", "HEALTH", "REGEN", "ARMOR", "MAGNET", "HARVEST", "PEA GUN", "CARROT", "ONION", "CORN", "BEET",
                                               "MASHER", "FRYER", "PEELER", "SPUDNIK", "COMPOST", "POT LID",
-                                              "GOLD SPUD", "COOKER", "GARLIC", "CLOVER", "SPROUT", "SALT"};
+                                              "GOLD SPUD", "COOKER", "GARLIC", "CLOVER", "SPROUT", "SALT",
+                                              "CHIPS", "SOCKS", "TWINE", "STRAW", "JAR", "PLASTER"};
 static const char* const UP_DESC[UP_COUNT] = {"+1 DAMAGE FOR ALL WEAPONS", "SHOOT FASTER", "ALL WEAPONS REACH FARTHER", "ONE MORE PEA PER SHOT",
                                               "PEAS GO THROUGH ONE MORE", "WALK FASTER", "+5 MAX HP", "HEAL OVER TIME",
                                               "-1 DAMAGE FROM EVERY HIT", "PULL SOULS FROM FARTHER", "MORE SOULS AFTER EVERY WAVE",
@@ -368,22 +395,29 @@ static const char* const UP_DESC[UP_COUNT] = {"+1 DAMAGE FOR ALL WEAPONS", "SHOO
                                               "RINGS CIRCLE YOU AND STOP SEEDS", "POPCORN BURSTS ALL AROUND", "LOBS BEET BOMBS THAT BLAST",
                                               "", "", "", "", "", "", /* an item lists what it changes instead */
                                               "RARE: SOULS COUNT 1.5 TIMES", "RARE: A BIG BLAST EVERY 8 SEC", "RARE: MONSTERS NEAR YOU WILT",
-                                              "RARE: 1 IN 4 HITS MISSES YOU", "RARE: MASHED? SPROUT BACK ONCE", "RARE: 1 IN 4 SHOTS HITS 3X"};
-static const uint8_t UP_COST[UP_COUNT] = {7, 6, 4, 12, 9, 4, 5, 7, 8, 4, 8, 9, 10, 9, 9, 12, 9, 9, 9, 8, 8, 8, 14, 14, 10, 12, 12, 14};
+                                              "RARE: 1 IN 4 HITS MISSES YOU", "RARE: MASHED? SPROUT BACK ONCE", "RARE: 1 IN 4 SHOTS HITS 3X",
+                                              "", "", "", "", "", ""}; /* tier 1 items list what they change too */
+static const uint8_t UP_COST[UP_COUNT] = {7, 6, 4, 12, 9, 4, 5, 7, 8, 4, 8, 9, 10, 9, 9, 12, 9, 9, 9, 8, 8, 8, 14, 14, 10, 12, 12, 14, 2, 2, 2, 2, 3, 4};
 /* what each item changes: an upgrade and how many levels up or down; for Health it's max health
    itself, for Harvest the souls per wave */
 typedef struct {
     int8_t stat, amount;
 } Effect;
-static const Effect ITEM_FX[6][3] = {
+static const Effect ITEM_FX[12][3] = {
     {{UpDamage, 2}, {UpRate, -1}, {-1, 0}},                 /* masher */
     {{UpRate, 2}, {UpArmor, -1}, {-1, 0}},                  /* fryer */
     {{UpPierce, 2}, {UpRange, 1}, {UpSpeed, -1}},           /* peeler */
     {{UpSpeed, 2}, {UpRate, 1}, {UpHealth, -5}},            /* spudnik */
     {{UpHarvest, 6}, {UpSpeed, -1}, {-1, 0}},               /* compost */
     {{UpArmor, 2}, {UpSpeed, -1}, {UpRate, -1}},            /* pot lid */
+    {{UpHealth, 3}, {-1, 0}, {-1, 0}},                      /* chips */
+    {{UpSpeed, 1}, {-1, 0}, {-1, 0}},                       /* socks */
+    {{UpMagnet, 1}, {-1, 0}, {-1, 0}},                      /* twine */
+    {{UpRange, 1}, {-1, 0}, {-1, 0}},                       /* straw */
+    {{UpHarvest, 2}, {-1, 0}, {-1, 0}},                     /* jar */
+    {{UpRegen, 1}, {-1, 0}, {-1, 0}},                       /* plaster */
 };
-static const uint8_t UP_MAX[UP_COUNT] = {6, 5, 4, 3, 3, 4, 5, 4, 3, 3, 5, 3, 3, 3, 3, 3, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1};
+static const uint8_t UP_MAX[UP_COUNT] = {6, 5, 4, 3, 3, 4, 5, 4, 3, 3, 5, 3, 3, 3, 3, 3, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1};
 
 typedef struct {
     float x, y, vx, vy;
@@ -435,6 +469,7 @@ typedef struct {
     bool up, down, left, right;
     /* the run */
     int wave, wave_t, spawn_t, souls, harvested, kills, best_wave, best_kills, msg_t, shake;
+    int page; /* which page of the pause screen's list */
     bool boss_wave, boss_out, new_best;
     char msg[24];
     uint8_t lvl[UP_COUNT];
@@ -871,6 +906,13 @@ static int rare_chance(const Game* g) {
     return c > RARE_MAX ? RARE_MAX : c;
 }
 
+/* the item on a card: the first waves only have the cheap tier 1 ones, later the six of tier 2 join in */
+static int roll_item(const Game* g) {
+    if(g->wave < TIER2_FROM) return FIRST_COMMON + rndi(COMMONS);
+    int r = rndi(COMMONS + 6);
+    return r < COMMONS ? FIRST_COMMON + r : FIRST_ITEM + r - COMMONS;
+}
+
 static void roll_offers(Game* g) {
     for(int i = 0; i < 3; i++) {
         if(g->held[i]) {
@@ -878,10 +920,17 @@ static void roll_offers(Game* g) {
             continue;
         }
         int k = 0;
+        /* the first shops always have something cheap: a tier 1 item on the first card */
+        bool sure = (i == 0 && g->wave <= COMMON_SURE);
         for(int t = 0; t < 50; t++) {
+            if(sure && t < 25) {
+                k = FIRST_COMMON + rndi(COMMONS);
+                if(!on_other_card(g, i, k) && g->lvl[k] < UP_MAX[k]) break;
+                continue;
+            }
             /* mostly upgrades, now and then a weapon, less often an item */
             int r = rndi(100);
-            k = r < 18 ? FIRST_ITEM + rndi(6) : r < 38 ? FIRST_WEAPON + rndi(WEAPONS) : rndi(FIRST_WEAPON);
+            k = r < 18 ? roll_item(g) : r < 38 ? FIRST_WEAPON + rndi(WEAPONS) : rndi(FIRST_WEAPON);
             /* a rare item instead: the higher your level, the more often */
             if(rndi(100) < rare_chance(g)) k = FIRST_RARE + rndi(RARES);
             if(useless(g, k)) continue;
@@ -1576,9 +1625,9 @@ static void apply_up(Game* g, int u) {
     g->lvl[u]++;
     if(u == UpHealth) g->maxhp += HEALTH_UP;
     if(u == UpHarvest) g->harvest += 4;
-    if(IS_ITEM(u))
+    if(HAS_FX(u))
         for(int f = 0; f < 3; f++) {
-            const Effect* fx = &ITEM_FX[u - FIRST_ITEM][f];
+            const Effect* fx = &ITEM_FX[FX_ROW(u)][f];
             if(fx->stat < 0) break;
             if(fx->stat == UpHealth) {
                 g->maxhp = at_least(g->maxhp + fx->amount, 3);
@@ -2042,7 +2091,7 @@ static void card_text(int u, char* b, size_t size) {
     }
     b[0] = 0;
     for(int f = 0; f < 3; f++) {
-        const Effect* fx = &ITEM_FX[u - FIRST_ITEM][f];
+        const Effect* fx = &ITEM_FX[FX_ROW(u)][f];
         if(fx->stat < 0) break;
         size_t len = strlen(b);
         snprintf(b + len, size - len, "%s%s%d %s", len ? " " : "", fx->amount > 0 ? "+" : "-", abs(fx->amount),
@@ -2081,7 +2130,7 @@ static void draw_shop(Canvas* c, Game* g) {
             text(c, g->lvl[u] >= UP_MAX[u] && !on ? "MAX" : "SOLD", x + (40 - text_w(g->lvl[u] >= UP_MAX[u] && !on ? "MAX" : "SOLD", 1)) / 2, y + 22, 1);
         } else {
             if(u >= FIRST_ITEM)
-                snprintf(b, sizeof(b), IS_RARE(u) ? "RARE" : "ITEM");
+                snprintf(b, sizeof(b), IS_RARE(u) ? "RARE" : IS_COMMON(u) ? "TIER 1" : "TIER 2");
             else if(IS_WEAPON(u) && g->lvl[u] == 0)
                 snprintf(b, sizeof(b), "NEW");
             else
@@ -2125,6 +2174,14 @@ static void draw_shop(Canvas* c, Game* g) {
     }
 }
 
+/* the pause screen's list holds 21 things to a page */
+static int stat_pages(const Game* g) {
+    int n = 0;
+    for(int k = 0; k < UP_COUNT; k++)
+        if(g->lvl[k] > 0) n++;
+    return at_least((n + 20) / 21, 1);
+}
+
 /* the pause screen: how you're doing, and everything you have */
 static void draw_stats(Canvas* c, Game* g) {
     char b[32];
@@ -2137,20 +2194,26 @@ static void draw_stats(Canvas* c, Game* g) {
     for(int x = 0; x < SCREEN_W; x += 2) canvas_draw_dot(c, x, 8);
     snprintf(b, sizeof(b), "HP %d/%d  LV %d  KILLS %d", g->hp, g->maxhp, g->plevel, g->kills);
     text(c, b, 0, 11, 1);
-    /* the weapons you bought, then the upgrades, then the items: three columns */
-    int n = 0;
+    /* the weapons you bought, then the upgrades, then the items: three columns, seven rows to a page */
+    int pages = stat_pages(g), page = g->page % pages, n = 0;
     for(int k = 0; k < UP_COUNT; k++) {
         int u = k < WEAPONS ? FIRST_WEAPON + k : (k < FIRST_WEAPON + WEAPONS ? k - WEAPONS : k);
         if(g->lvl[u] == 0) continue;
-        if(u >= FIRST_ITEM)
-            snprintf(b, sizeof(b), "%s", UP_NAME[u]);
-        else
-            snprintf(b, sizeof(b), "%s %d", UP_NAME[u], g->lvl[u]);
-        text(c, b, (n % 3) * 43, 17 + (n / 3) * 6, 1);
-        if(++n >= 24) break; /* the screen is full */
+        if(n / 21 == page) {
+            if(u >= FIRST_ITEM)
+                snprintf(b, sizeof(b), "%s", UP_NAME[u]);
+            else
+                snprintf(b, sizeof(b), "%s %d", UP_NAME[u], g->lvl[u]);
+            text(c, b, (n % 3) * 43, 17 + (n % 21 / 3) * 6, 1);
+        }
+        n++;
     }
-    /* with more than seven rows the list takes the hint's line too */
-    if(n <= 21) text_c(c, "OK = GO ON   HOLD BACK = QUIT", 59, 1);
+    /* more than one page: the two hints take turns */
+    if(pages > 1 && ((g->tick >> 5) & 1)) {
+        snprintf(b, sizeof(b), "UP/DOWN = PAGE %d/%d", page + 1, pages);
+        text_c(c, b, 59, 1);
+    } else
+        text_c(c, "OK = GO ON   HOLD BACK = QUIT", 59, 1);
 }
 
 static void draw_cb(Canvas* c, void* ctx) {
@@ -2264,6 +2327,7 @@ static bool handle_input(Game* g, InputEvent* e, NotificationApp* n) {
             if(e->key == InputKeyOk) {
                 g->back_to = StPlay;
                 g->st = StPause;
+                g->page = 0;
                 if(n) notification_message(n, &seq_pause);
             }
             break;
@@ -2271,7 +2335,10 @@ static bool handle_input(Game* g, InputEvent* e, NotificationApp* n) {
             if(e->key == InputKeyOk) {
                 g->st = g->back_to;
                 if(n) notification_message(n, &seq_resume);
-            }
+            } else if(e->key == InputKeyDown || e->key == InputKeyRight)
+                g->page = (g->page + 1) % stat_pages(g);
+            else if(e->key == InputKeyUp || e->key == InputKeyLeft)
+                g->page = (g->page + stat_pages(g) - 1) % stat_pages(g);
             break;
         case StShop:
             if(e->key != InputKeyBack) shop_key(g, e->key, n);
@@ -2298,6 +2365,7 @@ static bool handle_input(Game* g, InputEvent* e, NotificationApp* n) {
         else if(g->st == StPlay || g->st == StShop || g->st == StLevel) {
             g->back_to = g->st;
             g->st = StPause;
+            g->page = 0;
             if(n) notification_message(n, &seq_pause);
         } else if(g->st == StPause) {
             g->st = g->back_to;
