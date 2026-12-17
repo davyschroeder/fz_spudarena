@@ -2184,7 +2184,7 @@ static int stat_pages(const Game* g) {
 
 /* the pause screen: how you're doing, and everything you have */
 static void draw_stats(Canvas* c, Game* g) {
-    char b[32];
+    char b[48];
     snprintf(b, sizeof(b), "PAUSED  W%d  %s", g->wave, CH_NAME[g->ch]);
     text(c, b, 0, 1, 1);
     snprintf(b, sizeof(b), "%d", g->souls);
