@@ -19,18 +19,18 @@
 - Too few souls for a card? The line under the cards switches between what the card does and TOO FEW SOULS. Press OK on it to hold it: a little lock shows, and the card stays through rerolls and in the next shop until you buy it or press OK again to let it go.
 - Waves 10 and 20 are boss waves: the Pumpkin King shoots rings of seeds and calls in ghouls, and while he's out even more monsters keep coming than in a normal wave. He's tough: 375 health in wave 10 and 18,000 in wave 20, a fight of a minute or more. While he's out, about one in five of his monsters leaves a heart behind: pick it up for 5 health. The wave ends when he falls. Beat wave 20 and you've survived the harvest.
 
-Each of the eight potatoes plays by a rule of its own:
+Each of the eight potatoes plays by a rule of its own, and pays a price for it that weighs about as much:
 
 | Potato | What makes it special | What it pays for that |
 |---|---|---|
-| Spud | mashed? It sprouts back once, with half its health and a blast that hits everything around it | nothing |
+| Spud | mashed? It sprouts back once, with half its health and a blast that hits everything around it | it bruises easily: every hit costs 1 health more |
 | Hot Potato | leaves a trail of fire while it walks; monsters that step in it burn. +1 Speed | −5 max health |
 | Couch Potato | stand still for a moment (a couch appears) and all your weapons fire twice as fast, with +1 Armor | −1 Speed |
-| Tank | thorns: a monster that touches you is hurt too and thrown back (Armor makes them sharper). +6 max health | −1 Speed |
-| Twins | a tater tot follows you and shoots peas of its own | −1 Damage |
-| Scholar | souls give double XP, so twice as many free upgrades | the shop costs 20% more |
+| Tank | thorns: a monster that touches you is hurt too and thrown back (Armor makes them sharper). +4 max health | −1 Speed |
+| Twins | a tater tot follows you and shoots peas of its own | −1 Damage and −4 max health |
+| Scholar | souls give double XP, so twice as many free upgrades | the shop costs 50% more |
 | Merchant | the shop is 15% cheaper, the first reroll in every shop is free, and after every wave you get interest: 1 soul per 10 you kept, 5 at most | souls give half XP |
-| Leech | every 3rd kill heals 1 health, and below half health you do +1 damage | waves don't refill your health |
+| Leech | every 3rd kill heals 1 health, and below half health you do +1 damage | waves don't refill your health, and −4 max health |
 
 <img src="screenshots/hot.png" alt="The Hot Potato with a trail of small flames behind it" width="384"> <img src="screenshots/twins.png" alt="The Twins: the potato with its tater tot next to it" width="384">
 
@@ -70,7 +70,7 @@ The shop now and then also has an item. You can buy each item once, and each one
 | Compost | +6 Harvest, −1 Speed |
 | Pot lid | +2 Armor, −1 Speed, −1 Rate |
 
-Now and then a card says RARE and has a blinking star. A rare item changes a rule of the game, you can have each one once, and the chance grows with your level: 2 in 100 per card at level 0, one more for every level, 15 at most.
+Now and then a card says RARE and has a blinking star. A rare item changes a rule of the game, you can have each one once, and they only turn up from level 5 on. From there the chance grows with your level: 3 in 100 per card at level 5, two more for every level after it, 15 at most.
 
 | Rare item | What it does |
 |---|---|
@@ -85,8 +85,8 @@ Now and then a card says RARE and has a blinking star. A rare item changes a rul
 
 | | Flipper | Browser |
 |---|---|---|
-| Walk | D-pad | arrow keys or WASD (or a game controller: D-pad or stick, A = OK, B = Back) |
-| Pause, with your weapons and upgrades | OK or Back | Space, Enter or Esc |
+| Walk | D-pad | arrow keys or WASD (or a game controller: D-pad or stick, A = OK, B = Back). On a touch screen: slide your thumb over the whole pad |
+| Pause, with your weapons and upgrades | OK or Back | Space, Enter or Esc. On the on-screen pad only Back: its OK button does nothing during a wave, so your thumb can cross it |
 | Shop | D-pad to choose a card, Reroll or Next wave; OK to buy, hold or confirm | the same keys |
 | Quit | Back on the title screen, or hold Back | |
 
@@ -126,7 +126,8 @@ After that the game is also listed under Apps → Games. Your best run is kept o
 Every push to `main` is built with ufbt on GitHub for the official firmware, so the code compiles. It has not been played on a real Flipper yet: if something is off, please open an issue. What has been tested besides the build:
 
 - The C version was run on a PC against a small stand-in for the Flipper API, with strict warnings and with address and undefined-behaviour checks on, by a script player for hundreds of games. Those games were also used to set the numbers: how fast monsters come, how tough they get and what upgrades cost.
-- 1.6 (a new balance, rare items): two new script players were written for this, one that walks away from the monsters and buys whatever it can pay, and one that also buys with taste. They played tens of thousands of games on a PC to measure what every upgrade, weapon, item and potato is worth. Before: 95 of 100 hits cost 1 health (so Armor did nothing), 8 of 10 lost games ended at the first boss and nobody died after it, and the start weapons won between 8 and 61 games in 100. Now a hit costs 1 to 8, the lost games are spread over the whole run (about 3 in 10 of them at the last boss, 1 in 8 at the first), and the start weapons win between 33 and 43 in 100 with the player that buys with taste (38 in 100 overall; 21 with the one that buys anything). 1,160 games ran with undefined-behaviour and bounds checks without errors, 360 of them with a rare item from wave 3. 26 screens (all eight potatoes, shop cards for every rare item, the field with garlic, onion rings and a heart, the pause list) are the same dot for dot in the Flipper code and the browser version. And both versions played 12 scripted games of up to six minutes with the same random numbers, half of them with all six rare items: of 11,492 compared moments (health, souls, XP, kills, where you stand, how many monsters and how much health they have left) 11,479 were identical, and the other 13 were one dot apart in one game.
+- 1.7 (a price for every potato, rare items later, a pad you can slide over): each potato was played 1,500 times by the player that buys with taste. It won 41 games in 100 with Spud and 52 with Scholar, but 19 with Merchant. Now the eight are between 18 and 32 (24 overall, 15 for the player that buys anything). Tried and dropped: a tater tot that can be hit. It trails behind you, right where the monsters are, so nothing you do keeps it safe (2 to 8 games in 100 won). A rare item for free at wave 8 lifts the 24 in 100 to between 31 (Garlic) and 50 (Clover). The release check ran again: 1,160 games without errors, 26 screens the same dot for dot, and all 11,110 compared moments of 12 scripted games identical in both versions (the 13 moments that were a dot apart in 1.6 came from the comparison itself: the browser version rounds the walking speed to single precision). The on-screen pad was tested with made-up pointer events, 30 checks, not yet on a real phone.
+- 1.6 (a new balance, rare items): two new script players were written for this, one that walks away from the monsters and buys whatever it can pay, and one that also buys with taste. They played tens of thousands of games on a PC to measure what every upgrade, weapon, item and potato is worth. Before: 95 of 100 hits cost 1 health (so Armor did nothing), 8 of 10 lost games ended at the first boss and nobody died after it, and the start weapons won between 8 and 61 games in 100. Now a hit costs 1 to 8, the lost games are spread over the whole run (about 3 in 10 of them at the last boss, 1 in 8 at the first), and the start weapons win between 33 and 43 in 100 with the player that buys with taste (38 in 100 overall; 21 with the one that buys anything). 1,160 games ran with undefined-behaviour and bounds checks without errors, 360 of them with a rare item from the first wave. 26 screens (all eight potatoes, shop cards for every rare item, the field with garlic, onion rings and a heart, the pause list) are the same dot for dot in the Flipper code and the browser version. And both versions played 12 scripted games of up to six minutes with the same random numbers, half of them with all six rare items: of 11,492 compared moments (health, souls, XP, kills, where you stand, how many monsters and how much health they have left) 11,479 were identical, and the other 13 were one dot apart in one game.
 - 1.3 (weapon choice and levels): the C version ran 300 games against the stand-in with undefined-behaviour and bounds checks, without errors. The script player, which only walks in circles, used to survive all twenty waves in about 1 of 50 games; with levels (about 8 per game) it now does so in about half, mostly with the pea gun, carrots or beet bombs. Onion rings and popcorn are the harder start. The pick screen is the same pixel for pixel in both versions.
 - The C version and the browser version were run side by side with the same script and the same random numbers, twice for 6,000 frames: once with only the pea gun and once with all four extra weapons. 5,877 and 5,813 of the screens were the same pixel for pixel, and the game state (wave, health, souls) stayed the same all the way. Now and then a sprite lands one pixel apart, because the Flipper calculates with 32-bit numbers and the browser with 64-bit ones.
 

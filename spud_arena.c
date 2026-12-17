@@ -19,8 +19,9 @@
  * They all fire by themselves. And six items that each
  * change more than one thing, some for the better and some for the worse.
  * Rare items change a rule (souls count 1.5 times, a blast every 8 seconds,
- * garlic, a lucky clover, a second life, salt): one of each at most, and the
- * higher your level, the more often the shop has one.
+ * garlic, a lucky clover, a second life, salt): one of each at most, only from
+ * level 5 on, and the higher your level, the more often the shop has one.
+ * Every potato pays for its trick: the card shows the price before you choose.
  * A touch costs 1 to 8 health depending on the monster and the wave; Armor
  * takes 1 off for every level, but never more than half of the hit.
  */
@@ -98,11 +99,35 @@
 #ifndef SPEED_GROW
 #define SPEED_GROW 0.03f /* monsters get this much faster every wave */
 #endif
+#ifndef RARE_FROM
+#define RARE_FROM 5 /* rare items only turn up from this level on */
+#endif
 #ifndef RARE_BASE
-#define RARE_BASE 2 /* chance in 100 that a shop card is a rare item: this, plus RARE_STEP for every level */
+#define RARE_BASE 3 /* chance in 100 that a shop card is a rare item at that level; RARE_STEP more for every level after it */
 #endif
 #ifndef RARE_STEP
-#define RARE_STEP 1
+#define RARE_STEP 2
+#endif
+#ifndef TWINS_DMG
+#define TWINS_DMG 1 /* what the twins pay for their tater tot: this much Damage and TWINS_HP max health */
+#endif
+#ifndef TWINS_HP
+#define TWINS_HP 4
+#endif
+#ifndef SPUD_SOFT
+#define SPUD_SOFT 1 /* the spud bruises easily: every hit costs this much more */
+#endif
+#ifndef LEECH_HP
+#define LEECH_HP 4 /* max health the leech gives up */
+#endif
+#ifndef HOT_HP
+#define HOT_HP 5 /* max health the hot potato gives up */
+#endif
+#ifndef TANK_HP
+#define TANK_HP 4 /* max health the tank gets */
+#endif
+#ifndef SCHOLAR_COST
+#define SCHOLAR_COST 150 /* what the scholar pays in the shop, in percent */
 #endif
 #ifndef RARE_MAX
 #define RARE_MAX 15
@@ -131,14 +156,14 @@ typedef enum { ChSpud, ChHot, ChCouch, ChTank, ChTwins, ChScholar, ChMerchant, C
 static const char* const CH_NAME[CH_COUNT] = {"SPUD", "HOT POTATO", "COUCH POTATO", "TANK", "TWINS", "SCHOLAR", "MERCHANT", "LEECH"};
 /* two lines on what makes it special, and one on what it pays for that */
 static const char* const CH_TEXT[CH_COUNT][3] = {
-    {"MASHED? SPROUTS BACK ONCE", "WITH HALF HP AND A BIG BLAST", "NO WEAKNESS"},
+    {"MASHED? SPROUTS BACK ONCE", "WITH HALF HP AND A BIG BLAST", "BUT EVERY HIT HURTS 1 MORE"},
     {"LEAVES A TRAIL OF FIRE", "THAT BURNS MONSTERS. +1 SPEED", "BUT -5 MAX HP"},
     {"STAND STILL: YOUR WEAPONS", "FIRE TWICE AS FAST, +1 ARMOR", "BUT -1 SPEED"},
-    {"THORNS: MONSTERS THAT TOUCH", "YOU GET HURT AND THROWN BACK", "+6 MAX HP BUT -1 SPEED"},
-    {"A TATER TOT FOLLOWS YOU", "AND SHOOTS PEAS TOO", "BUT -1 DAMAGE"},
-    {"SOULS GIVE DOUBLE XP: TWICE", "AS MANY FREE UPGRADES", "BUT THE SHOP COSTS 20% MORE"},
+    {"THORNS: MONSTERS THAT TOUCH", "YOU GET HURT AND THROWN BACK", "+4 MAX HP BUT -1 SPEED"},
+    {"A TATER TOT FOLLOWS YOU", "AND SHOOTS PEAS TOO", "BUT -1 DAMAGE AND -4 MAX HP"},
+    {"SOULS GIVE DOUBLE XP: TWICE", "AS MANY FREE UPGRADES", "BUT THE SHOP COSTS 50% MORE"},
     {"SHOP 15% OFF, 1ST REROLL FREE", "INTEREST ON SOULS YOU KEEP", "BUT SOULS GIVE HALF XP"},
-    {"EVERY 3RD KILL HEALS 1 HP", "BELOW HALF HP: +1 DAMAGE", "BUT WAVES DO NOT REFILL HP"},
+    {"EVERY 3RD KILL HEALS 1 HP", "BELOW HALF HP: +1 DAMAGE", "BUT NO WAVE REFILL, -4 MAX HP"},
 };
 #define GARLIC_R 26.0f /* how near a monster has to be for the garlic to get at it */
 #ifndef COUCH_STILL
@@ -527,7 +552,7 @@ static float magnet(const Game* g) {
 }
 static int up_cost(const Game* g, int k) {
     int c = UP_COST[k] * (2 + g->lvl[k]) * (4 + g->wave) / 8;
-    return g->ch == ChMerchant ? c * 17 / 20 : g->ch == ChScholar ? c * 6 / 5 : c;
+    return g->ch == ChMerchant ? c * 17 / 20 : g->ch == ChScholar ? c * SCHOLAR_COST / 100 : c;
 }
 static int reroll_cost(const Game* g) {
     if(g->ch == ChMerchant && g->rerolls == 0) return 0;
@@ -799,7 +824,8 @@ static bool on_other_card(const Game* g, int i, int k) {
 }
 
 static int rare_chance(const Game* g) {
-    int c = RARE_BASE + RARE_STEP * g->plevel;
+    if(g->plevel < RARE_FROM) return 0;
+    int c = RARE_BASE + RARE_STEP * (g->plevel - RARE_FROM);
     return c > RARE_MAX ? RARE_MAX : c;
 }
 
@@ -1463,19 +1489,26 @@ static void game_update(Game* g, NotificationApp* n) {
 /* the character's strengths and weaknesses, when the run starts */
 static void apply_char(Game* g) {
     switch(g->ch) {
+    case ChSpud:
+        g->bonus[UpArmor] -= SPUD_SOFT;
+        break;
     case ChHot:
         g->bonus[UpSpeed] += 1;
-        g->maxhp -= 5;
+        g->maxhp -= HOT_HP;
         break;
     case ChTank:
-        g->maxhp += 6;
+        g->maxhp += TANK_HP;
         g->bonus[UpSpeed] -= 1;
         break;
     case ChCouch:
         g->bonus[UpSpeed] -= 1;
         break;
     case ChTwins:
-        g->bonus[UpDamage] -= 1;
+        g->bonus[UpDamage] -= TWINS_DMG;
+        g->maxhp -= TWINS_HP;
+        break;
+    case ChLeech:
+        g->maxhp -= LEECH_HP;
         break;
     default: /* the others change the rules instead of the numbers */
         break;
